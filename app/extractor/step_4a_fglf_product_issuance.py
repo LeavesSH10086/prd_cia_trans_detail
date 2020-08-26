@@ -1,0 +1,812 @@
+"""
+spark-submit --master yarn ~/BV_code/BV_transaction_detail/step3_other_banner_product_issuance.py  True 20171207000000 >~/BV_code/BV_transaction_detail/step1_lms_bonus_reference.log
+
+"""
+from pyspark import SparkConf, SparkContext
+
+import sys, os
+
+sys.path.append(os.getcwd())
+# import constants
+# import utils
+
+from pyspark.sql import HiveContext
+from pyspark.sql.functions import *
+from datetime import datetime, timedelta
+from pyspark.sql.window import Window
+from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType
+import time
+import subprocess
+
+# import modules.constants as constants
+sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+from app.configuration.constants import CiaTransDetailConfig
+from app.transformer import utils
+sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
+
+class BuildTransactionSku:
+    def __init__(self, load_type, last_batch_ts):
+        """
+
+        :param load_type: Initial, Delta and Ongoing
+            - 'I':  LMS : 20141028~20171218
+                    POS : 201410128~20171218
+            - 'D':  LMS : 20171218~20181225
+                    POS : 20171218~20181225
+            - 'O':  LMS : 20181225~current
+                    POS : 20181225~current
+        :param last_batch_ts:
+        """
+        self.load_type = load_type
+        if self.load_type == 'I':
+            self.last_batch_ts = 20190415000000
+            self.last_batch_dt = '2019-04-15'
+
+            self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
+            self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")
+
+        else:
+            self.last_batch_ts = last_batch_ts
+            self.last_batch_dt = str(last_batch_ts)[:4] + '-' + str(last_batch_ts)[4:6] + '-' + str(last_batch_ts)[6:8]
+            self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
+            self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")
+
+        self.fglf_product_dim = self.fglf_product_dim()
+        self.lms_bonus_reference = self.lms_bonus_reference()
+
+        self.col_list = [col('banner').cast(StringType()),
+                         col('store_num').cast(StringType()),
+                         col('lms_transaction_id').cast(StringType()),
+                         col('loyalty_card_num').cast(StringType()),
+                         col('transactiontype'),
+                         col('product_number').cast(StringType()),
+                         col('digital_product_p_code').cast(StringType()),
+                         col('upc_no'),
+                         col('transaction_unit_price_amt').cast(DoubleType()),
+                         col('price').cast(DoubleType()),
+                         col('cost').cast(DoubleType()),
+                         col('deal_num').cast(StringType()),
+                         col('deal_year').cast(StringType()),
+                         col('ecomm_order_id').cast(StringType()),
+                         col('order_cancel_ind').cast(StringType()),
+                         col('ecomm_flag').cast(StringType()),
+                         col('quantity').cast(DoubleType()),
+                         col('sales').cast(DoubleType()),
+                         regexp_replace(substring(col('transaction_date'), 12, 8), ':', '').cast(IntegerType())
+                             .alias('transaction_time'),
+                         col('transaction_date').cast(DateType()),
+                         col('weight').cast(DoubleType()),
+                         col('store_name').cast(StringType()),
+                         col('store_province').cast(StringType()),
+                         col('store_city').cast(StringType()),
+                         col('store_status').cast(StringType()),
+                         col('store_postal_code').cast(StringType()),
+                         col('store_fsa').cast(StringType()),
+                         col('division_cd').cast(StringType()),
+                         col('lob_cd').cast(StringType()),
+                         col('sub_lob_cd').cast(StringType()),
+                         col('category_cd').cast(StringType()),
+                         col('subcategory_cd').cast(StringType()),
+                         col('fineline_cd').cast(StringType()),
+                         col('brand_name').cast(StringType()),
+                         col('sub_brand_name').cast(StringType()),
+                         col('other_bonuscode_detail'),
+                         col('product_bonuscode_detail'),
+                         col('other_loyaltycurrency_earned').cast(DoubleType()),
+                         col('product_loyaltycurrency_earned').cast(DoubleType()),
+                         col('total_loyaltycurrency_earned').cast(DoubleType()),
+                         col('loyaltycurrency_redeemed').cast(DoubleType()),
+                         col('p_banner').cast(StringType()),
+                         col('p_trans_monthid').cast(StringType()),
+                         col('p_trans_dateid').cast(StringType())
+                         ]
+
+    def lms_bonus_reference(self):
+        # spc_tier_offercode = (hc.sql("""
+        #         select distinct 'FGL' as b, trim(bonuscode) as bonuscode , 'Y' as tier_flag
+        #         from epsilon_lms_unencrypted_raw.lms_bonus_reference
+        #         where record_type = 2
+        #         and banner in ('ATF', 'SEF','SRF','HOC')
+        #         and regexp_replace(keycode, '[^0-9]', '') = '1'
+        #         and rulestatus = 'A'
+        #         and bonusstatus = 'A'
+        #         and to_date(substr(bonusend, 1, 10)) >= "{start_dt}"
+        #         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}"
+        #         """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+        #                       )
+
+        bonus = (hc.sql("""select distinct 
+                        banner,
+                        bonuscode,
+                        bonusstatus,
+                        description,
+                        shortdesc,
+                        from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
+                        from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
+                        fixedpoints, --(BONUS_POINT_FIXED_VALUE_QTY)
+                        pointtype,
+                        maxperperiod,
+                        maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
+                        isbase,
+                        ruledescription	,
+                        from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
+                        from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                        keycode	,
+                        operator,
+                        regexp_replace(trim(keyvalue), '^0','') as keyvalue,
+                        type,
+                        pointcap, -- (BONUS_POINT_LIFETIME_CAP_QTY)
+                        pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
+                        variablefactor,
+                        calculationtype	
+                        -- cast(regexp_replace(keycode, '[^0-9]', '') as int) as pt         
+                from epsilon_lms_unencrypted_raw.lms_bonus_reference 
+                where record_type = 2
+                and banner in ('ATF', 'SEF','SRF','HOC')
+                and rulestatus = 'A'
+                and bonusstatus = 'A'
+                and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+                 # .withColumn('product_tier',
+                 #             when(trim(col('keycode'))==lit('Line Item Sku'), lit(7))
+                 #             .otherwise(col('pt'))
+                 #             )
+                 )
+
+        w = Window.partitionBy('banner',
+                               'bonuscode',
+                               'bonusstatus',
+                               'description',
+                               'shortdesc',
+                               'bonusstart',
+                               'bonusend',
+                               'ruledescription',
+                               'rulestart',
+                               'ruleend'
+                               )
+
+        # tier = (bonus.join(spc_tier_offercode, ['bonuscode', 'b'], 'left')
+        #         .withColumn('product_level',
+        #                     when(bonus['product_tier'] == lit(1), lit('DIVISION'))
+        #                     .when(bonus['product_tier'] == lit(2), lit('LOB'))
+        #                     .when(bonus['product_tier'] == lit(3), lit('SUBLOB'))
+        #                     .when(bonus['product_tier'] == lit(4), lit('CATEGORY'))
+        #                     .when(bonus['product_tier'] == lit(5), lit('SUBCATEGORY'))
+        #                     .when(bonus['product_tier'] == lit(6), lit('FINELINE'))
+        #                     .when(bonus['product_tier'] == lit(7), lit('SKU'))
+        #                     .otherwise(lit(None)))
+        #         .withColumn('max_tier', max('product_tier').over(w))
+        #         .filter(col('product_tier') == col('max_tier'))
+        #         )
+
+        # fglf_product = (self.fglf_product_dim
+        #                .withColumn('b', lit('FGL'))
+        #                )
+        #
+        # div = tier.filter(col('product_level') == lit('DIVISION'))
+        # lob = tier.filter(col('product_level') == lit('LOB'))
+        # sbl = tier.filter(col('product_level') == lit('SUBLOB'))
+        # cat = tier.filter(col('product_level') == lit('CATEGORY'))
+        # sbc = tier.filter(col('product_level') == lit('SUBCATEGORY'))
+        # fl = tier.filter(col('product_level') == lit('FINELINE'))
+        # sku = tier.filter(col('product_level') == lit('SKU'))
+
+        # col_lst = ["banner",
+        #            "bonuscode",
+        #            "bonusstatus",
+        #            "description",
+        #            "shortdesc",
+        #            "bonusstart",
+        #            "bonusend",
+        #            "fixedpoints",
+        #            "pointtype",
+        #            "maxperperiod",
+        #            "maxpervisit",
+        #            "isbase",
+        #            "ruledescription",
+        #            "rulestart",
+        #            "ruleend",
+        #            "keycode",
+        #            "operator",
+        #            "keyvalue",
+        #            "type",
+        #            "pointcap",
+        #            "pointcapperiod",
+        #            "variablefactor",
+        #            "calculationtype",
+        #            "product_tier",
+        #            'prd_upc', 'upc_type', 'product_number', 'product_level',
+        #             'DIVISION_CD', 'LOB_CD', 'SUB_LOB_CD', 'CATEGORY_CD',
+        #             'SUBCATEGORY_CD', 'FINELINE_CD', 'BRAND_NAME', 'SUB_BRAND_NAME'
+        #            ]
+
+        # div = (div.join(product, [div['keyvalue'] == product['DIVISION_CD'],
+        #                          div['b'] == product['b']])
+        #        .drop(product['b'])
+        #        .select(col_lst))
+        # lob = (lob.join(product, [lob['keyvalue'] == product['LOB_CD'],
+        #                          lob['b'] == product['b']])
+        #        .drop(product['b'])
+        #        .select(col_lst))
+        # sbl = (sbl.join(product, [sbl['keyvalue'] == product['SUB_LOB_CD'],
+        #                          sbl['b'] == product['b']])
+        #        .drop(product['b'])
+        #        .select(col_lst))
+        # cat = (cat.join(product, [cat['keyvalue'] == product['CATEGORY_CD'],
+        #                          cat['b'] == product['b']])
+        #        .drop(product['b'])
+        #        .select(col_lst))
+        # sbc = (sbc.join(product, [sbc['keyvalue'] == product['SUBCATEGORY_CD'],
+        #                          sbc['b'] == product['b']])
+        #        .drop(product['b'])
+        #        .select(col_lst))
+        # fl = (fl.join(product, [fl['keyvalue'] == product['FINELINE_CD'],
+        #                        fl['b'] == product['b']])
+        #       .drop(product['b'])
+        #       .select(col_lst))
+        # sku = (sku.join(product, [sku['keyvalue'] == product['prd_upc'],
+        #                          sku['b'] == product['b']], 'left')
+        #        .drop(product['b'])
+        #        .select(col_lst))
+        #
+        #
+        # bonus_reference = (div
+        #                    .unionByName(lob)
+        #                    .unionByName(sbl)
+        #                    .unionByName(cat)
+        #                    .unionByName(sbc)
+        #                    .unionByName(fl)
+        #                    .unionByName(sku)
+        #                    .withColumn('p_banner', col('banner'))
+        #                    )
+        bonus_reference = bonus.withColumn('p_banner', col('banner'))
+        return bonus_reference
+
+    def fglf_product_dim(self):
+
+        product = (hc.sql("""
+                select distinct  regexp_replace(trim(ITEM_BARCODE), '^0','') as ITEM_BARCODE, 
+                    cast(PRODUCT_NUM as string) as product_number ,
+                    trim(div_num) as DIVISION_CD,                 
+                    trim(dept_num) as LOB_CD,                     
+                    trim(subdept_num) as SUB_LOB_CD,            
+                    trim(class_num) as CATEGORY_CD,      
+                    cast(Null as string) as SUBCATEGORY_CD,
+                    cast(Null as string) as FINELINE_CD, 
+                    brand_nm as BRAND_NAME,
+                    cast(Null as string) as SUB_BRAND_NAME  -- sku different from PRODUCT_ID and is not in this table, but echos keycode = 'Line Item Sku'
+                from {tbl}""".format(tbl=constants.FGLF_PRODUCT_ITEM_FCT))
+                   .withColumn('SUB_BRAND_NAME',
+                               lit(None).cast(StringType()))
+                   )
+
+        return product
+
+    def fglf_store(self):
+        """
+        :return: a dataframe which contains the most current ctr store info
+        """
+        store = (hc.sql("""
+                select distinct store_num, store_name, state_province as store_province, city as store_city,
+                        store_status, postal_code as store_postal_code, FSA as store_fsa, banner_cd as banner,
+                        ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
+                         as rownumber
+                from {tbl}
+                where sbu_cd in ('FGL')
+                """
+                        .format(tbl=constants.STORE_LOOKUP))
+                 .filter(col('rownumber') == lit(1)))
+
+        return store
+
+    def fglf_pos_detail(self):
+
+        fglf_store = self.fglf_store()
+
+        fglf_pos_detail = (hc.sql("""select * from {tbl}
+                                    where transaction_date >= "{start_dt}"
+                                    and transaction_date <= "{end_dt}" --'2018-09-15' transaction_date = '2018-12-06'
+                                    """.format(tbl=constants.TMP_POS_DETAIL_FGLF,
+                                               start_dt=self.last_batch_dt,
+                                               end_dt=self.new_batch_dt))
+                           )
+
+        fgl = (fglf_pos_detail
+               .join(broadcast(fglf_store), 'store_num', 'left')
+               .withColumn('banner1', when(fglf_store['banner'].isNotNull(), fglf_store['banner'])
+                           .when((col('banner').isNull() &
+                                  (fglf_pos_detail['store_num'] == lit(3396))), lit('ATFSE'))
+                           .otherwise(lit(None).cast(StringType())))
+               .withColumn('p_banner', col('banner1'))
+               .drop('banner')
+               .withColumnRenamed('banner1', 'banner')
+               .select('store_num',
+                       'pos_transaction_id',
+                       'register_num',
+                       'transaction_date',
+                       'ecomm_flag',
+                       'ecomm_order_id',
+                       'barcode',
+                       'item_id',
+                       'quantity',
+                       'price',
+                       'sales',
+                       'cost',
+                       'transaction_unit_price_amt',
+                       'lms_transaction_id',
+                       'order_cancel_ind',
+                       'p_banner',
+                       'banner',
+                       'store_name',
+                       'store_province',
+                       'store_city',
+                       'store_status',
+                       'store_postal_code',
+                       'store_fsa',
+                       'p_trans_monthid'
+                       )
+               )
+
+        return fgl
+
+    def product_bonus_code_mapping(self):
+
+        w = Window.partitionBy('transnumber', 'cardnumber').orderBy('orig_transdate')
+
+        sku_purchase_df = (hc.sql("""
+                                 select * ,  regexp_replace(trim(sku), '^0+','') as barcode, 
+                                    ROW_NUMBER() OVER (PARTITION BY transnumber, sku, linenumber
+                                                       ORDER BY transdate asc)
+                                    as rownumber 
+                                 from epsilon_lms_encrypted_raw.lms_transaction_detail
+                                 where partition_batch_ts between {start_ts} and {end_ts}
+                                 and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
+                                 and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
+                                 and record_type = 2
+                                 --and product_status = 'A' 
+                                 and transnumber = originating_transnumber
+                                 and substr(transnumber, 1,3) in ('HOC', 'ATF', 'SEF', 'SRF') """
+                                  # 20171207000000 and 20180623999999
+                                  .format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
+                                          last_batch_dt=self.last_batch_dt, new_batch_dt=self.new_batch_dt))
+                           .filter(col('rownumber') == lit(1))
+                           .filter(col('product_status') == lit('A'))
+                           # this has to be done after the row_number operation
+                           )
+
+        sku_return_df = (hc.sql("""
+                                         select * , regexp_replace(trim(sku), '^0','') as barcode, 
+                                            ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
+                                             ORDER BY transdate desc)
+                                            as rownumber 
+                                         from epsilon_lms_encrypted_raw.lms_transaction_detail
+                                         where partition_batch_ts between {start_ts} and {end_ts}
+                                         and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
+                                         and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
+                                         and record_type = 2
+                                         and product_status = 'I'
+                                         and transnumber != originating_transnumber
+                                         and  substr(transnumber, 1,3) in ('HOC', 'ATF', 'SEF', 'SRF') """
+                                # 20171207000000 and 20180623999999
+                                .format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
+                                        last_batch_dt=self.last_batch_dt, new_batch_dt=self.new_batch_dt))
+                         .filter(col('rownumber') == lit(1)))
+
+        sku_df = (sku_purchase_df.unionByName(sku_return_df)
+                  .withColumn('orig_transdate',
+                              to_timestamp(split(col("transdate"), '\.').getItem(0),
+                                           "yyyy-MM-ddHH:mm:ss"))
+                  .withColumn('banner', (when(col('transnumber').substr(1, 3) == 'ATF', 'ATF')
+                                         .when(col('transnumber').substr(1, 3) == 'HOC', 'HOC')
+                                         .when(col('transnumber').substr(1, 3) == 'SEF', 'SEF')
+                                         .when(col('transnumber').substr(1, 3) == 'SRF', 'SRF')
+                                         .otherwise(lit(None))))
+                  .filter(col('banner').isin(['HOC', 'ATF', 'SEF', 'SRF']))
+                  .withColumn("transaction_date", first('orig_transdate').over(w))
+                  .select('barcode', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber',
+                          # 'qty', 'netcost',
+                          'product_status', 'transaction_date')
+                  .distinct()
+                  )
+
+        # bonus_ref = self.lms_bonus_reference.drop('p_banner')
+        #
+        # col_lst = bonus_ref.columns + ['barcode', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber'
+        #                                 ,'product_status', 'transaction_date']
+        #
+        # bonus_sku = (sku_df.join(bonus_ref,
+        #                          [sku_df['barcode'] == bonus_ref['prd_upc'],
+        #                           sku_df['banner'] == bonus_ref['banner']])
+        #              .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
+        #              .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
+        #              .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
+        #              .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
+        #              .drop(bonus_ref['banner'])
+        #              .select(col_lst)
+        #              .withColumn('p_banner', sku_df['banner'])
+        #              .withColumn("p_trans_monthid",
+        #                          (regexp_replace(col("transaction_date"), '\-', '').substr(1, 6)))
+        #              )
+
+        return sku_df
+
+    def lms_product_issuance(self):
+
+        sku_df = self.product_bonus_code_mapping().drop('banner', 'p_banner', 'p_trans_monthid')
+
+        w = Window.partitionBy('banner', 'originating_transnumber', 'cardnumber')  # .orderBy('pointdate')
+
+        point_dtl = (hc.sql("""select banner,
+                            cardnumber,
+                            originating_transnumber, 
+                            bonuscode,
+                            sum(earnedonvalue) as earned_on_value,
+                            sum(loyaltycurrency_earned) as loyalty_currency,
+                            sum(loyaltycurrency_redeemed) as loyalty_currency_redeemed,
+                            collect_set(transactiontype1) as transactiontype_array,
+                            collect_set(transdate) as transdate_array,
+                            collect_set(pointdate)as pointdate_array
+                        from  (
+                            select * , 
+                                case when originating_transnumber != transnumber then Null 
+                                     when originating_transnumber = transnumber 
+                                        and transactiontype = 'Redeem' then 'Purchase'
+                                    else transactiontype end as transactiontype1,
+                                case when  transactiontype = 'Redeem' or pointtype = 'REDEEM' 
+                                        then loyaltycurrency 
+                                    else 0 end as loyaltycurrency_redeemed, 
+                                case when  transactiontype != 'Redeem' and pointtype != 'REDEEM'
+                                        then loyaltycurrency 
+                                    else 0 end as loyaltycurrency_earned                        
+                            from epsilon_lms_encrypted_raw.lms_point_detail 
+                            where partition_batch_ts between {start_ts} and {end_ts} 
+                                 and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
+                                 and to_date(substr(pointdate, 1, 10)) <= "{new_batch_dt}"
+                                 and record_type = 2
+                                 and banner in ('HOC', 'ATF', 'SEF', 'SRF')
+                            order by banner, cardnumber, pointdate 
+                            ) a
+                        group by  banner,
+                            cardnumber,
+                            originating_transnumber, 
+                            bonuscode
+                        """.format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
+                                   last_batch_dt=self.last_batch_dt, new_batch_dt=self.new_batch_dt))
+
+                     .withColumn('transaction_date1',
+                                 coalesce(to_timestamp(split(col("transdate_array")[0], '\.').getItem(0),
+                                                       "yyyy-MM-ddHH:mm:ss"),
+                                          to_timestamp(split(col("pointdate_array")[0], '\.').getItem(0),
+                                                       "yyyy-MM-ddHH:mm:ss"))
+                                 )
+                     .withColumn('transaction_date', min('transaction_date1').over(w))
+                     .withColumn("transactiontype", col('transactiontype_array')[0])
+                     )
+
+        col_lst = sku_df.columns + ['originating_transnumber',
+                                    'earnedonvalue',
+                                    'loyaltycurrency',
+                                    'loyaltycurrency_redeemed',
+                                    'transaction_datetime',
+                                    'p_trans_monthid',
+                                    'transactiontype',
+                                    'bonuscode']
+
+        lms_product_issuance = (
+            point_dtl.join(sku_df,  # joined result set of lms_transaction_detail and bonus_reference
+                           [sku_df['originating_transnumber'] == point_dtl['originating_transnumber'],
+                            # bonus_sku['bonuscode'] == point_dtl['bonuscode'],
+                            sku_df['transaction_date'] == point_dtl['transaction_date']],
+                           'left')
+            .drop(sku_df['cardnumber'])
+            .drop(sku_df['originating_transnumber'])
+            # .drop(sku_df['bonuscode'])
+            .withColumn('transaction_datetime',
+                        when(point_dtl['transaction_date'].isNotNull(),
+                             point_dtl['transaction_date'])
+                        .otherwise(sku_df['transaction_date']))
+            .drop(point_dtl['transaction_date'])
+            .drop(sku_df['transaction_date'])
+            .drop(sku_df['cardnumber'])
+            .withColumn('transaction_date', to_date(col('transaction_datetime')))
+            # .withColumn('p_banner', point_dtl['banner'])
+            .withColumn('earnedonvalue',
+                        coalesce(col('earned_on_value'), lit(0)).cast(DoubleType()))
+            .withColumn('loyaltycurrency',
+                        coalesce(col('loyalty_currency'), lit(0)).cast(DoubleType()))
+            .withColumn('loyaltycurrency_redeemed',
+                        coalesce(col('loyalty_currency_redeemed'), lit(0)).cast(DoubleType()))
+            # .withColumn('barcode1', when(col('barcode').isNull(), lit('9999999'))
+            #             .otherwise(col('barcode')))
+            # .drop('barcode')
+            # .withColumnRenamed('barcode1', 'barcode')
+            .withColumn("p_trans_monthid",
+                        (regexp_replace(col("transaction_datetime"), '\-', '').substr(1, 6)))
+            .select(col_lst)
+            )
+
+        return lms_product_issuance
+
+    def product_issuance(self):
+
+        lms = (
+            self.lms_product_issuance()  # this is the result set of lms_point_detial, lms_transaction_detail, lms_bonus_reference
+            .repartition(600,
+                         ['originating_transnumber', 'barcode'])
+            )
+
+        lms.cache()
+        # lms.filter(col('originating_transnumber') ==lit('ATF4796010220190416000004821')).show()
+        lms.count()
+        # lms_product = (lms.filter(lms['barcode'] != lit('9999999'))
+        #                .withColumn('product_bonuscode_detail_exploded',
+        #                            create_map(lit('bonuscode'), col('bonuscode'),
+        #                                       lit('loyaltycurrency_earned'), col('loyaltycurrency'),
+        #                                       lit('earnedonvalue'), col('earnedonvalue'),
+        #                                       lit('description'), col('description'))
+        #                            )
+        #                .select('originating_transnumber', 'cardnumber', 'upc_prd_num', 'transaction_date',
+        #                        'transactiontype', 'product_bonuscode_detail_exploded')
+        #                )
+
+        lms_other = (lms
+                     # .filter(lms['barcode'] == lit('9999999'))
+                     .withColumn('other_bonuscode_detail_exploded',
+                                 create_map(lit('bonuscode'), col('bonuscode'),
+                                            lit('loyaltycurrency_earned'), col('loyaltycurrency'),
+                                            lit('loyaltycurrency_redeemed'), col('loyaltycurrency_redeemed'),
+                                            lit('earnedonvalue'), col('earnedonvalue'),
+                                            lit('description'), lit(None).cast(StringType()))  # col('description'))
+                                 )
+                     .select('originating_transnumber', 'cardnumber', 'barcode', 'transaction_date',
+                             'transactiontype', 'other_bonuscode_detail_exploded')
+                     )
+
+        # lms_other.filter(col('originating_transnumber') == lit('SPC4370010120190309000005682')).show(10, False)
+
+        w = Window.partitionBy('lms_transaction_id', 'dt')
+
+        fglf = (self.fglf_pos_detail()
+                .withColumn('dt', to_date(col('transaction_date')))
+                .withColumn('total_sales',
+                            when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
+                                 round(sum(col('sales')).over(w), 2))
+                            .otherwise(lit(0)))
+                .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+                            .otherwise(round((col('sales') / col('total_sales')), 6))
+                            )
+                .drop('total_sales')
+                )
+
+        fglf_product = self.fglf_product_dim
+
+        col_list = ['store_num',
+                    'pos_transaction_id',
+                    'register_num',
+                    'transaction_date',
+                    'ecomm_flag',
+                    'ecomm_order_id',
+                    'barcode',
+                    'quantity',
+                    'price',
+                    'sales',
+                    'cost',
+                    'transaction_unit_price_amt',
+                    'lms_transaction_id',
+                    'banner',
+                    'p_banner',
+                    'store_name',
+                    'store_province',
+                    'store_city',
+                    'store_status',
+                    'store_postal_code',
+                    'store_fsa',
+                    'p_trans_monthid',
+                    'cost',
+                    'deal_num',
+                    'deal_year',
+                    'order_cancel_ind',
+                    'weight',
+                    'product_number',
+                    'division_cd',
+                    'lob_cd',
+                    'sub_lob_cd',
+                    'category_cd',
+                    'subcategory_cd',
+                    'fineline_cd',
+                    'brand_name',
+                    'sub_brand_name']
+
+        pos = (fglf
+               .join(fglf_product, fglf['barcode'] == fglf_product['item_barcode'], 'left')
+               .withColumn('deal_num', lit(None).cast(StringType()))
+               .withColumn('deal_year', lit(None).cast(StringType()))
+               .select(*col_list)
+               .withColumn('dummy_upc_prd_num', lit('9999999'))
+               .repartition(600, ['lms_transaction_id', 'barcode'])
+               )
+
+        pos.cache()
+        pos.count()
+
+        # pos.filter(col('lms_transaction_id') == lit('SPC4238010320190101000003129')).show(10, False)
+
+        # product_issuance = (pos.join(lms_product, # lms_product contains all product specific lm transaction detail data at bonus_code X product level
+        #                                  [pos['lms_transaction_id'] == lms_product['originating_transnumber'],
+        #                                   pos['barcode'] == lms_product['barcode']],
+        #                                   #pos['transaction_date'] == lms_product['transaction_date']],
+        #                                  'inner')
+        #                 .drop(lms_product['transaction_date'])
+        #                 .withColumn('product_bonuscode_detail_updated',
+        #                     create_map(lit('bonuscode'),
+        #                                    lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
+        #                                lit('loyaltycurrency_earned'),
+        #                                    round(
+        #                                            (lms_product['product_bonuscode_detail_exploded'].getItem( 'loyaltycurrency_earned')
+        #                                             *
+        #                                            (pos['sales'] / lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue'))
+        #                                         ), 4),
+        #                                lit('description'),
+        #                                    lms_product['product_bonuscode_detail_exploded'].getItem('description')
+        #                                )
+        #                     )
+        #                 .select(pos['lms_transaction_id'].alias('lms_transaction_id1'),
+        #                         lms_product['cardnumber'].alias('loyalty_card_num1'),
+        #                         pos['upc_no'].alias('upc_no1'),
+        #                         pos['transaction_date'].alias('transaction_date1'),
+        #                         col('product_bonuscode_detail_updated'))
+        #                 .groupBy('lms_transaction_id1',
+        #                          'loyalty_card_num1',
+        #                          'upc_no1',
+        #                          'transaction_date1')
+        #                 .agg(collect_list(col('product_bonuscode_detail_updated')).alias('product_bonuscode_detail'),
+        #                      sum(col('product_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
+        #                         'product_loyaltycurrency_earned'))
+        #             )
+
+        col_other = pos.columns + ['cardnumber', 'other_bonuscode_detail_updated', 'product_bonuscode_detail_updated',
+                                   'transactiontype']
+        col_other1 = pos.columns + ['cardnumber', 'transactiontype']
+
+        other_issuance = (pos.join(lms_other,
+                                   [pos['lms_transaction_id'] == lms_other['originating_transnumber'],
+                                    pos['barcode'] == lms_other['barcode']],
+                                   # pos['transaction_date'] == lms_other['transaction_date']],
+                                   'left')
+                          .drop(lms_other['transaction_date'])
+                          .withColumn('other_bonuscode_detail_updated',
+                                      create_map(lit('bonuscode'),
+                                                 lms_other['other_bonuscode_detail_exploded'].getItem('bonuscode'),
+                                                 lit('loyaltycurrency_earned'),
+                                                 round(
+                                                     (lms_other['other_bonuscode_detail_exploded'].getItem(
+                                                         'loyaltycurrency_earned')
+                                                      # *  (pos['sales'] / lms_other['other_bonuscode_detail_exploded'].getItem('earnedonvalue'))
+                                                      * pos['weight']
+                                                      ),
+                                                     4),
+                                                 lit('loyaltycurrency_redeemed'),
+                                                 round(
+                                                     (lms_other['other_bonuscode_detail_exploded'].getItem(
+                                                         'loyaltycurrency_redeemed')
+                                                      * pos['weight']
+                                                      ), 4),
+                                                 lit('description'),
+                                                 lms_other['other_bonuscode_detail_exploded'].getItem('description')
+                                                 )
+                                      )
+                          .withColumn('product_bonuscode_detail_updated',
+                                      create_map(lit('bonuscode'),
+                                                 lit(None).cast(StringType()),
+                                                 lit('loyaltycurrency_earned'),
+                                                 lit(None).cast(DoubleType()),
+                                                 lit('description'),
+                                                 lit(None).cast(StringType())
+                                                 )
+                                      )
+                          .drop(lms_other['barcode'])
+                          .select(col_other)
+                          .groupBy(col_other1)
+                          .agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
+                               collect_list(col('product_bonuscode_detail_updated')).alias('product_bonuscode_detail'),
+                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
+                                   'other_loyaltycurrency_earned'),
+                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
+                                   'loyaltycurrency_redeemed')
+                               )
+                          .withColumn('product_loyaltycurrency_earned', lit(0))
+                          .withColumnRenamed('barcode', 'upc_no')
+                          )
+
+        detail = (other_issuance
+                  .withColumn("digital_product_p_code", lit(None).cast(StringType()))
+                  .withColumn('total_loyaltycurrency_earned',
+                              coalesce(col('other_loyaltycurrency_earned'), lit(0)) + coalesce(
+                                  col('product_loyaltycurrency_earned'), lit(0))
+                              )
+                  .withColumn('loyalty_card_num', other_issuance['cardnumber'])
+                  .withColumn("p_trans_dateid",
+                              (regexp_replace(col("transaction_date"), '\-', '').substr(1, 8)))
+                  .select(*self.col_list
+                          )
+                  )
+
+        return detail
+
+
+if __name__ == '__main__':
+    start_time = time.time()
+    conf = SparkConf()
+    conf.setAppName("step4_BV_other_banner_product_issuance")
+    print("This is the name of the script: ", sys.argv[0])
+    print("initial_load: {}".format(str(sys.argv[1])))
+    print("minExecutors: {}".format(str(sys.argv[3])))
+    print("maxExecutors: {}".format(sys.argv[4]))
+    print("last_batch_ts: {}".format(sys.argv[2]))
+    minExecutors = int(sys.argv[3])
+    maxExecutors = int(sys.argv[4])
+    load_type = str.upper(sys.argv[1])
+    last_batch_ts = sys.argv[2]
+
+    conf.set("spark.shuffle.service.enabled", True)
+    conf.set("spark.dynamicAllocation.enabled", True)
+    conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
+    conf.set("spark.dynamicAllocation.maxExecutors", maxExecutors)
+
+    conf.set("spark.executor.memory", "18g")
+    # conf.set("spark.executor.instances", 25)
+    conf.set("spark.driver.memory", "25g")
+    conf.set("spark.executor.cores", 5)
+    conf.set("spark.driver.cores", 5)
+
+    sc = SparkContext(conf=conf)
+    sc.setLogLevel("WARN")
+    # sc.setCheckpointDir("/tmp")
+    hc = HiveContext(sc)
+    hc.setConf("spark.sql.parquet.writeLegacyFormat", "true")
+    hc.setConf("spark.sql.autoBroadcastJoinThreshold", -1)
+    hc.setConf("hive.exec.dynamic.partition", "true")
+    hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
+
+    constants = CiaTransDetailConfig()
+
+    product_issuance = BuildTransactionSku(load_type, last_batch_ts).product_issuance()
+
+    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+
+    if load_type == 'O':
+        suffix = ''
+    elif load_type == 'I':
+        suffix = '_backfill_other_20141028_20171130'
+    elif load_type == 'D':
+        suffix = '_backfill_other_20171201_20181231'
+
+    (product_issuance
+     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .write.mode('append')
+     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .option("maxRecordsPerFile", 1000000)
+     # .parquet('hdfs://hadoopprod/business-workspace/customer_analytics/database/{tblname}'
+     #          .format(tblname=tblname.lower())))
+     .parquet('hdfs://hadoopprod/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
+              .format(tblname=tblname.lower(), suf=suffix)))
+
+    hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+
+    print("--- %s seconds before sc.stop()---" % (time.time() - start_time))
+
+    sc.stop()
+
+    print("--- %s seconds after sc.stop()---" % (time.time() - start_time))
+
+# backfill:
+# spark-submit --master yarn /home/coco.chen/pipeline/cia_transaction_detail/pyspark/step4_other_banner_product_issuance.py I dummy 20 250
+# #ongoing:
+# spark-submit --master yarn /home/coco.chen/pipeline/cia_transaction_detail/pyspark/step4_other_banner_product_issuance.py O 20190101000000 20 250
+
+
+

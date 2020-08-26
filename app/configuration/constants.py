@@ -1,0 +1,90 @@
+import os
+## Check from first
+## Check join
+
+
+class CiaTransDetailConfig(object):
+    #####################################################################################
+    # step_1_fgl_setup.hql output
+    TMP_FGL_POS_DETAIL = 'bw_customer_analytics2.prd_d_tmp_fgl_pos_detail'
+    V_TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.prd_d_v_tmp_pos_detail_fgl'
+    PRDUPCEE = 'bw_customer_analytics2.prd_d_prdupcee'
+
+    # step_1_fgl_setup.hql loyalty input
+
+    #####################################################################################
+    # step_1a_fglf_setup.hql output
+    TMP_FGLF_POS_DETAIL = 'bw_customer_analytics2.prd_d_tmp_fglf_pos_detail'
+    
+    # step_1a_fglf_setup.hql loyalty input
+
+    #####################################################################################
+    # step_2_marks_setup.hql output
+    TMP_POS_TOTAL_MARKS = 'bw_customer_analytics2.prd_d_tmp_pos_total_marks'
+    
+    # step_2_marks_setup.hql loyalty input
+
+    #####################################################################################
+    # step_3_ctr_product_issuance.py output
+    TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'
+    TRANSACTION_DETAIL_CTR = 'bw_customer_analytics_preprod.prd_cia_transaction_detail_ctr'
+
+    # step_3_ctr_product_issuance.py loyalty input
+    STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
+
+    #####################################################################################
+    # step_4_other_banner_product_issuance.py output
+    # TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'
+    
+    # step_4_other_banner_product_issuance.py loyalty input
+    FGL_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_fgl_product_current_dim'
+    # PRDUPCEE = 'bw_customer_analytics2.prd_d_prdupcee'
+    MARKS_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_marks_product_current_dim'
+    # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
+    TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.prd_d_v_tmp_pos_detail_fgl'
+
+
+    #####################################################################################
+    # step_4a_fglf_product_issuance.py output
+    # TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'
+
+    # step_4a_fglf_product_issuance.py
+    FGLF_PRODUCT_ITEM_FCT = 'bw_customer_analytics2.prd_v_fglf_item_current_item_fct'
+    # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
+    TMP_POS_DETAIL_FGLF = 'bw_customer_analytics2.prd_d_tmp_fglf_pos_detail'
+
+    #####################################################################################
+    # step5_ctp_product_issuance.py output
+    # TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'
+
+
+    # step5_ctp_product_issuance.py loyalty input
+    # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
+    
+    
+    #####################################################################################
+    #####################################################################################
+    FGLF_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_fglf_product_current_dim'
+    CARD_MAPPING = ' bw_customer_analytics2.loyalty_card_survivor_mapping'
+    v_LOYALTY_ACCOUNT_DIM = ' bw_customer_analytics2.v_loyalty_account_dim'
+    #####################################################################################
+
+    # CTR_POS_SUMMARY = ' bw_customer_analytics2.pos_total_ctr'
+    #
+    # MARKS_POS_SUMMARY = ' bw_customer_analytics2.pos_total_marks'
+    #
+    # FGL_POS_SUMMARY = ' bw_customer_analytics2.pos_total_fgl'
+    # TMP_POS_TOTAL_FGL = ' bw_customer_analytics2.v_tmp_pos_total_fgl'
+    # FGL_TMP_BANNER = ' bw_customer_analytics2.tmp_banner_fgl'
+    #
+    # CTP_POS_SUMMARY = ' bw_customer_analytics2.pos_total_ctp'
+    #
+    # LMS_SUMMARY = ' bw_customer_analytics.lms_total'
+    #
+    # LMS_BONUS_REFERENCE = 'bw_customer_analytics2.lms_bonus_reference'
+    #
+    # CTFS_STORE_MAPPING = ' bw_customer_analytics2.ctfs_store_mapping'
+
+    # TARGET TABLES:
+    # MAPPING_SUMMARY = 'bw_customer_analytics_preprod.cia_transaction_summary'
+
