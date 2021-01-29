@@ -212,7 +212,7 @@ class BuildTransactionSku:
                         pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
                         variablefactor,
                         calculationtype	,
-                        cast(regexp_replace(keycode, '[^0-9]', '') as int) as pt         
+                        cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as pt         
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference 
                 where record_type = 2
                 and banner in ('SPC', 'ATM','MRK')

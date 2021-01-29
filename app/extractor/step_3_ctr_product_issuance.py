@@ -195,7 +195,7 @@ class BuildTransactionSku:
         :return: ctr_product_current_dim which contains product hierarchy in data frame
         """
         product = (hc.sql("""
-        select distinct cast(product_num as int) as product_number, 
+        select distinct cast(product_num as bigint) as product_number, 
         digital_product_p_code,
         merch_division_cd as DIVISION_CD,
         merch_lob_cd as LOB_CD,
@@ -252,7 +252,7 @@ class BuildTransactionSku:
                         substr(a.transaction_date, 2,6) as transdate_str,
                         length(cast(substr(a.cashier_num,3,6) as int)) as op_num_len,
                         rpad(cast(cast(substr(a.cashier_num,3,6) as int) as string),10,'0') as operatorid,  
-                        cast(b.product_num as int) as product_number,
+                        cast(b.product_num as bigint) as product_number,
                         cast(sum(b.transaction_unit_price_amt * b.qty) / sum(b.qty)  as double) as transaction_unit_price_amt,
                         cast(sum(b.price * b.qty) / sum(qty) as double) as price,
                         cast(sum(b.cost * b.qty) / sum(qty) as double) as cost,
@@ -415,7 +415,7 @@ class BuildTransactionSku:
                         pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
                         variablefactor	,
                         calculationtype	,
-                        cast(regexp_replace(keycode, '[^0-9]', '') as int) as product_tier         
+                        cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as product_tier         
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference 
                 where record_type = 2
                 and banner = 'CTR'
@@ -499,7 +499,7 @@ class BuildTransactionSku:
         w = Window.partitionBy('transnumber', 'cardnumber').orderBy('orig_transdate')
 
         sku_purchase_df = (hc.sql("""
-                         select *, cast(sku as int) as sku_int, 
+                         select *, cast(sku as bigint) as sku_int, 
                             -- case when quantity is Null then -1 else quantity end as qty,
                             ROW_NUMBER() OVER (PARTITION BY transnumber, sku, linenumber
                              ORDER BY transdate asc) as rownumber 
@@ -517,7 +517,7 @@ class BuildTransactionSku:
                            )
 
         sku_return_df = (hc.sql("""
-                                 select * , cast(sku as int) as sku_int, 
+                                 select * , cast(sku as bigint) as sku_int, 
                                     -- case when quantity < 0 then 0 else quantity end as qty,
                                     ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
                                      ORDER BY transdate desc)

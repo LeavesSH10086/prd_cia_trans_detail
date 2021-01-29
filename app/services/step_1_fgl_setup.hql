@@ -2,6 +2,38 @@
 -- V_TMP_POS_DETAIL_FGL: bw_customer_analytics2.prd_d_v_tmp_pos_detail_fgl
 -- STORE_LOOKUP: bw_customer_analytics2.store_lookup
 
+drop table if exists ${BW}.prd_d_av_transaction_header;
+create table ${BW}.prd_d_av_transaction_header as
+SELECT
+*,
+ROW_NUMBER() OVER (PARTITION BY av_transaction_id ORDER BY partition_batch_ts desc) as o_rn
+from fgl_auditworks_encrypted_raw.av_transaction_header a
+where
+      a.partition_batch_ts >= ${BATCH_START_TS}
+  and a.TRANSACTION_VOID_FLAG < 1;
+
+
+drop table if exists ${BW}.prd_d_av_transaction_line;
+create table ${BW}.prd_d_av_transaction_line as
+select
+*,
+max(partition_batch_ts) OVER (PARTITION BY av_transaction_id ORDER BY partition_batch_ts desc) as latest_partition_batch_ts
+from  fgl_auditworks_encrypted_raw.av_transaction_line  b
+
+            where b.line_object_type = 1
+            and b.line_action in (1,2)
+            and b.partition_batch_ts >= ${BATCH_START_TS}
+            and b.line_void_flag = 0
+            and b.VOIDING_REVERSAL_FLAG = 1;
+
+drop table if exists ${BW}.prd_d_av_merchandise_detail;
+create table ${BW}.prd_d_av_merchandise_detail as
+select *,
+            max(partition_batch_ts) over (partition by av_transaction_id) as latest_partition_batch_ts
+     from fgl_auditworks_unencrypted_raw.av_merchandise_detail
+     where partition_batch_ts >= ${BATCH_START_TS};
+
+
 drop table if exists ${BW}.prd_d_tmp_fgl_pos_detail;
 
 create table ${BW}.prd_d_tmp_fgl_pos_detail as
@@ -49,20 +81,19 @@ create table ${BW}.prd_d_tmp_fgl_pos_detail as
                 , b.gross_line_amount
                 , b.pos_discount_amount
                 , b.line_id
-            from fgl_auditworks_encrypted_raw.av_transaction_header a
-                join fgl_auditworks_encrypted_raw.av_transaction_line  b
+            from ${BW}.prd_d_av_transaction_header a
+                join (select * from ${BW}.prd_d_av_transaction_line where partition_batch_ts = latest_partition_batch_ts) b
                 on a.av_transaction_id = b.av_transaction_id
-            where b.line_object_type = 1
+            where a.o_rn = 1
+            and b.line_object_type = 1
             and b.line_action in (1,2)
             --and trim(lower(a.transaction_remark)) not like 'consignment%'
             -- and date_format(a.entry_date_time, 'yyyyMMdd') >= '2017-12-07'
-            and a.partition_batch_ts >= ${BATCH_START_TS}
-            and b.partition_batch_ts >= ${BATCH_START_TS}
             and a.TRANSACTION_VOID_FLAG < 1
             and b.line_void_flag = 0
             and b.VOIDING_REVERSAL_FLAG = 1
             ) store
-        left join fgl_auditworks_unencrypted_raw.av_merchandise_detail prd
+        left join (select * from ${BW}.prd_d_av_merchandise_detail where latest_partition_batch_ts = partition_batch_ts) prd
         on store.transaction_id=prd.av_transaction_id and store.line_id=prd.line_id
         where prd.partition_batch_ts >= ${BATCH_START_TS} and  prd.partition_batch_ts <= 21000101000000
         and prd.units < 10000

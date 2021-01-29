@@ -199,7 +199,7 @@ class BuildTransactionSku:
         :return: ctp_product_current_dim which contains product hierarchy in data frame
         """
         # product = (hc.sql("""
-        #                 select distinct cast(product_num as int) as product_number ,
+        #                 select distinct cast(product_num as bigint) as product_number ,
         #                     'N/A' as digital_product_p_code,
         #                     DIVISION_CD,
         #                     LOB_CD,
@@ -217,7 +217,7 @@ class BuildTransactionSku:
         #                 where rn = 1 or rn is null
         #                 """))
 
-        product = (hc.sql(""" select distinct cast(trim(duaboc) as int) as product_number, 
+        product = (hc.sql(""" select distinct cast(trim(duaboc) as bigint) as product_number, 
                                     'N/A' as digital_product_p_code,
                                     'N/A' as DIVISION_CD,
                                     'N/A' as LOB_CD, 
@@ -315,7 +315,7 @@ class BuildTransactionSku:
                                          select sequence, 
                                              substr(cast(file_creation_date as string), 1, 8) as file_creation_date,
                                              trim(ctp_loyalty_earn_transaction_message_id) as lms_transaction_id,
-                                             case when cast(regexp_replace(station_id, '[^0-9]', '') as int) = 2100 then 'HUS'
+                                             case when cast(regexp_replace(station_id, '[^0-9]', '') as bigint) = 2100 then 'HUS'
                                                 else 'CTP' end as p_banner,
                                              floor(BT_Local_Trans_Date/100) as p_trans_monthid,
                                              from_unixtime(unix_timestamp(cast(BT_Local_Trans_Date as string) ,'yyyyMMdd'),
@@ -326,7 +326,7 @@ class BuildTransactionSku:
                                               end as pos_str,
                                              transaction_end_time,
                                              ctp_loyalty_sequence_number,
-                                             cast(regexp_replace(station_id, '[^0-9]', '') as int) as store_num,
+                                             cast(regexp_replace(station_id, '[^0-9]', '') as bigint) as store_num,
                                              shift_number as cashier_id,
                                              terminal_number as register_num,
                                              max(amended_trn_sequence) over
@@ -352,7 +352,7 @@ class BuildTransactionSku:
 
             ctp_pos_gas = (hc.sql("""
                     select sequence, 
-                    cast(regexp_replace(station_id, '[^0-9]', '') as int) as store_num,
+                    cast(regexp_replace(station_id, '[^0-9]', '') as bigint) as store_num,
                         shift_number as cashier_id,
                         pump as register_num,
                         substr(cast(file_creation_date as string), 1, 8) as file_creation_date,
@@ -391,9 +391,9 @@ class BuildTransactionSku:
 
             ctp_pos_item = (hc.sql("""
                     select sequence, 
-                    cast(regexp_replace(station_id, '[^0-9]', '') as int) as store_num,
+                    cast(regexp_replace(station_id, '[^0-9]', '') as bigint) as store_num,
                         shift_number as cashier_id,
-                        cast(Null as int) as register_num, 
+                        cast(Null as bigint) as register_num, 
                         substr(cast(file_creation_date as string), 1, 8) as file_creation_date,
                         upc, 
                         item_number as product_num, 
@@ -470,7 +470,7 @@ class BuildTransactionSku:
                 end_dt = '2018-08-22'
 
                 period1 = (hc.sql("""
-                             select cast(trim(product_num) as int) as product_num, 
+                             select cast(trim(product_num) as bigint) as product_num, 
                                       banner,
                                       p_banner, 
                                       store_num, 
@@ -508,7 +508,7 @@ class BuildTransactionSku:
 
         else:
             ctp_pos_detail = (hc.sql("""
-             select cast(trim(product_num) as int) as product_num, 
+             select cast(trim(product_num) as bigint) as product_num, 
                   banner,
                   p_banner, 
                   store_num, 
@@ -578,14 +578,14 @@ class BuildTransactionSku:
                          from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
                          keycode	,
                          operator,
-                         cast(keyvalue as int) as keyvalue                         
+                         cast(keyvalue as bigint) as keyvalue                         
                          from epsilon_lms_unencrypted_raw.lms_bonus_reference
                          where record_type = 2
                          and banner in ('CTP', 'HUS')
                          and trim(keycode) = 'Line Item Sku'
                          and rulestatus = 'A'
                          and bonusstatus = 'A'
-                         and cast(keyvalue as int) is not null 
+                         and cast(keyvalue as bigint) is not null 
                          and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                          and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                          """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
@@ -627,7 +627,7 @@ class BuildTransactionSku:
         w = Window.partitionBy('transnumber', 'cardnumber').orderBy('orig_transdate')
 
         sku_purchase_df = (hc.sql("""
-                                 select * ,  cast(regexp_replace(trim(sku), '^0+','') as int) as sku_int, 
+                                 select * ,  cast(regexp_replace(trim(sku), '^0+','') as bigint) as sku_int, 
                                     ROW_NUMBER() OVER (PARTITION BY transnumber, sku, linenumber
                                                        ORDER BY transdate asc)
                                     as rownumber 
@@ -648,7 +648,7 @@ class BuildTransactionSku:
                            )
 
         sku_return_df = (hc.sql("""
-                         select * , cast(regexp_replace(trim(sku), '^0+','') as int) as sku_int, 
+                         select * , cast(regexp_replace(trim(sku), '^0+','') as bigint) as sku_int, 
                             ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
                              ORDER BY transdate desc)
                             as rownumber 
