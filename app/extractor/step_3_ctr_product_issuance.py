@@ -1069,7 +1069,7 @@ if __name__ == '__main__':
                           p_trans_dateid string)
                         STORED AS PARQUET
                         LOCATION
-                          'hdfs://hadoopprod/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
+                          'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
                           """.format(tbl=tblname, suf=suffix)))
 
         hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}_ctr'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))

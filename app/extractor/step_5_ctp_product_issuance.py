@@ -230,7 +230,9 @@ class BuildTransactionSku:
                               from (select * , row_number () over ( partition by duaboc order by batch_ts desc, duaays asc) as rn
                                     from ctp_bulloch_unencrypted_raw.synonobj_deasrep
                                     where batch_ts >= date_sub(to_date(current_timestamp), 5) 
-                                    and duaays = 'A') prod
+                                    and duaays = 'A'
+                                    and partition_batch_ts <> '20210213'
+                                    ) prod
                               where rn = 1 or rn is null 
                                 """))
 
@@ -1034,9 +1036,16 @@ if __name__ == '__main__':
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
     conf.set("spark.dynamicAllocation.maxExecutors", maxExecutors)
 
+    conf.set("spark.executor.memory", "28g")
+    conf.set("spark.driver.memory", "8g")
+    conf.set("spark.executor.cores", 5)
+    conf.set("spark.driver.cores", 5)
+    conf.set('spark.yarn.executor.memoryOverhead', '689')
+    conf.set('spark.yarn.driver.memoryOverhead', '1024')
+
     # conf.set("spark.executor.memory", "18g")
     # conf.set("spark.executor.instances", 20)
-    conf.set("spark.driver.memory", "50g")
+    # conf.set("spark.driver.memory", "50g")
     # conf.set("spark.executor.cores", 5)
     conf.set("spark.driver.cores", 8)
 
@@ -1045,6 +1054,7 @@ if __name__ == '__main__':
     sc = SparkContext(conf=conf)
     sc.setLogLevel("WARN")
     # sc.setCheckpointDir("/tmp")
+    # os.system('yarn application -movetoqueue {app} -queue default'.format(app=sc.applicationId))
     hc = HiveContext(sc)
 
     hc.setConf("spark.sql.autoBroadcastJoinThreshold", -1)
@@ -1068,8 +1078,8 @@ if __name__ == '__main__':
         suffix = '_backfill_ctp_20171201_20181231'
         mode = 'overwrite'
 
-    # tbl_path = 'hdfs://hadoopprod/business_workspace/encrypted/customer_analytics2/database/{tbl}{suf}'.format(tbl=tblname, suf=suffix)
-    tbl_path = 'hdfs://hadoopprod/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(
+    # tbl_path = 'hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tbl}{suf}'.format(tbl=tblname, suf=suffix)
+    tbl_path = 'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(
         tbl=tblname, suf=suffix)
 
     (ctp_product_issuance
@@ -1129,7 +1139,7 @@ if __name__ == '__main__':
                       p_trans_dateid string)
                     STORED AS PARQUET
                     LOCATION
-                      'hdfs://hadoopprod/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'""".format(
+                      'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'""".format(
         tbl=tblname, suf=suffix)))
 
     hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))

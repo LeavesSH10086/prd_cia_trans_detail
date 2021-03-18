@@ -1234,9 +1234,9 @@ if __name__ == '__main__':
      .write.mode(mode)
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     # .parquet('hdfs://hadoopprod/business-workspace/customer_analytics/database/{tblname}'
+     # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
      #          .format(tblname=tblname.lower())))
-     .parquet('hdfs://hadoopprod/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
+     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
               .format(tblname=tblname.lower(), suf=suffix)))
 
     print('IT GETS HERE')
