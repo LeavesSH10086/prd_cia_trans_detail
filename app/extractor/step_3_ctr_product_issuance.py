@@ -195,17 +195,17 @@ class BuildTransactionSku:
         :return: ctr_product_current_dim which contains product hierarchy in data frame
         """
         product = (hc.sql("""
-        select distinct cast(product_num as bigint) as product_number, 
-        digital_product_p_code,
+        select distinct cast(product_num as bigint) as product_number,
+        digital_product_p_cd as digital_product_p_code,
         merch_division_cd as DIVISION_CD,
         merch_lob_cd as LOB_CD,
         'N/A' as SUB_LOB_CD,
         merch_bus_cat_cd as CATEGORY_CD,
         merch_subcat_cd as SUBCATEGORY_CD,
         merch_hierarchy_fineline_cd as FINELINE_CD,
-        brand_name as BRAND_NAME,
-        sub_brand_name as SUB_BRAND_NAME
-        from eim_unencrypted.ctr_product_current_dim
+        brand_nm as BRAND_NAME,
+        sub_brand_nm as SUB_BRAND_NAME
+        from bw_customer_analytics_preprod.base_ctr_product_current_dim
         where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP')
         """))
 
