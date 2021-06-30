@@ -495,7 +495,9 @@ class BuildTransactionSku:
                                                    col('pos_str').cast(StringType()))
                              .when((fgl_pos_detail["ecomm_store_flag"].isin(['Y']) & fgl_pos_detail["ecomm_return_flag"].isin(['Y']))
                                    , ## Date should be changed once production fix is intruduced
-                                                   concat(lit('RTN'), substring(rpad(col('pos_str'), 9, '0'), 2, 8)))
+                                                   # concat(lit('RTN'), substring(rpad(col('pos_str'), 9, '0'), 1, 9)))
+                                                    # concat(lit('RTN'), substring(rpad(col('pos_str'), 9, '0'), 1, 9)))
+                                   concat(lit('RTN'), col('pos_str').cast(StringType())))
                              # .when(((fgl_store["ecomm_store_flag"].isin(['Y']) & fgl_store["ecomm_return_flag"].isin(['Y']))
                              #         & (col('transaction_date') >= to_date(lit('2019-12-22')))),
                              #                       concat(lit('RTN'), col('pos_str').cast(StringType()))
@@ -571,7 +573,9 @@ class BuildTransactionSku:
                                         .when(((col('store_num') == lit('6344'))
                                                & (to_date(col('transaction_date')) >= to_date(lit('2018-12-17')))
                                                ),
-                                              coalesce(col('ecomm_order_id').substr(1, 9),
+                                              coalesce(
+                                                    # col('ecomm_order_id').substr(1, 9), # Update id for 10 digits
+                                                    col('ecomm_order_id').cast(StringType()),
                                                        lpad(col('pos_transaction_id').cast(StringType()), 9, '0'))
                                               )
                                         .otherwise(lpad(col('pos_transaction_id').cast(StringType()), 9, '0')))
@@ -930,15 +934,41 @@ class BuildTransactionSku:
                                      substring(col('originating_transnumber'), 19, 8)
                                  )
                                  )
-                           .when((substring(col('originating_transnumber'), 1, 7).isin('MRK6344', 'SPC4494', 'ATM4484'))
-                                 &
-                                 (str_length(col('originating_transnumber')) > lit(26))
+                           # .when((substring(col('originating_transnumber'), 1, 7).isin('MRK6344', 'SPC4494', 'ATM4484'))
+                           #       &
+                           #       (str_length(col('originating_transnumber')) > lit(26))
+                           #       ,
+                           #       concat(
+                           #           substring(col('originating_transnumber'), 1, 7),
+                           #           col('ecomm_opid'),
+                           #           regexp_replace(substring(col('transaction_date'), 1, 10), '-', ''),
+                           #           substring(col('originating_transnumber'), 20, 9)
+                           #       )
+                           #       )
+                           .when(((substring(col('originating_transnumber'), 1, 7).isin('MRK6344', 'SPC4494',
+                                                                                       'ATM4484'))
+                                  &
+                                  (str_length(col('originating_transnumber')) > lit(26))
+                                  &
+                                  (str_length(col('originating_transnumber')) <= lit(28)))
                                  ,
                                  concat(
                                      substring(col('originating_transnumber'), 1, 7),
                                      col('ecomm_opid'),
                                      regexp_replace(substring(col('transaction_date'), 1, 10), '-', ''),
                                      substring(col('originating_transnumber'), 20, 9)
+                                 )
+                                 )
+                           .when(((substring(col('originating_transnumber'), 1, 7).isin('MRK6344', 'SPC4494',
+                                                                                       'ATM4484'))
+                                  &
+                                  (str_length(col('originating_transnumber')) > lit(28)))
+                                 ,
+                                 concat(
+                                     substring(col('originating_transnumber'), 1, 7),
+                                     col('ecomm_opid'),
+                                     regexp_replace(substring(col('transaction_date'), 1, 10), '-', ''),
+                                     substring(col('originating_transnumber'), 20, 10)
                                  )
                                  )
                            .otherwise(col('originating_transnumber'))

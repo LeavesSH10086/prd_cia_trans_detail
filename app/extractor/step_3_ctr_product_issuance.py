@@ -136,6 +136,7 @@ class BuildTransactionSku:
             self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
             self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")
 
+        self.party_city_store = self.party_city_store()
         self.ctr_product_dim = self.ctr_product_dim()
         self.bonus_reference = self.lms_bonus_reference()
         self.lms_product_issuance = self.lms_product_issuance()
@@ -205,7 +206,7 @@ class BuildTransactionSku:
         merch_hierarchy_fineline_cd as FINELINE_CD,
         brand_nm as BRAND_NAME,
         sub_brand_nm as SUB_BRAND_NAME
-        from bw_customer_analytics_preprod.base_ctr_product_current_dim
+        from eim_unencrypted.base_ctr_product_current_dim
         where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP')
         """))
 
@@ -221,10 +222,22 @@ class BuildTransactionSku:
                         ROW_NUMBER() OVER (PARTITION BY store_num ORDER BY store_num, store_status desc)
                          as rownumber
                 from {tbl}
-                where sbu_cd = 'CTR'"""
+                where sbu_cd  IN ('PTY', 'CTR')"""
                                .format(tbl=constants.STORE_LOOKUP))
                         .filter(col('rownumber') == lit(1)))
+        # Adding more PTY store info into store mapping table
         return store_lookup
+
+    def party_city_store(self):
+        df = hc.sql("""
+                          select distinct store_num from bw_customer_analytics_preprod.prd_store_lookup
+                          where banner_cd = 'PTY'
+                          order by store_num
+                          """)
+
+        party_city_store_number_list = df.select("store_num").collect()
+        party_city_store_number_array = tuple([int(i.store_num) for i in party_city_store_number_list])
+        return party_city_store_number_array
 
     def ctr_pos_detail(self):
         """
@@ -242,7 +255,8 @@ class BuildTransactionSku:
                 end_ts = 20190130000000
 
             ctr_pos_detail = (hc.sql("""
-                    select 'CTR' as banner,
+                    --select 'CTR' as banner,
+                    select case when cast(trim(a.store_num) as int) in {list} then 'PTY' else 'CTR' end as banner,
                         substr(a.lms_transaction_id, 23, 28) as lms_id, 
                         a.loyalty_card_num,
                         b.upc, 
@@ -250,7 +264,8 @@ class BuildTransactionSku:
                         a.cashier_num,
                         a.cashier_register_seq_num,
                         substr(a.transaction_date, 2,6) as transdate_str,
-                        length(cast(substr(a.cashier_num,3,6) as int)) as op_num_len,
+                        --length(cast(substr(a.cashier_num,3,6) as int)) as op_num_len, 
+                         length(cast(cast(substr(a.cashier_num,3,6) as int) as string)) as op_num_len,
                         rpad(cast(cast(substr(a.cashier_num,3,6) as int) as string),10,'0') as operatorid,  
                         cast(b.product_num as bigint) as product_number,
                         cast(sum(b.transaction_unit_price_amt * b.qty) / sum(b.qty)  as double) as transaction_unit_price_amt,
@@ -295,7 +310,7 @@ class BuildTransactionSku:
                         b.deal_year,
                         b.ecomm_order_id,
                         b.order_cancel_ind """
-                                     .format(start_ts=start_ts, end_ts=end_ts))
+                                     .format(start_ts=start_ts, end_ts=end_ts, list=self.party_city_store))
                               .withColumn('lms_transaction_id',
                                           when((col('lms_id') == lit('0' * 28)),
                                                concat(lpad(col('store_num'), 5, '0'),  # 5
@@ -310,7 +325,8 @@ class BuildTransactionSku:
                               .withColumn('transaction_date', to_date(to_timestamp(col("transdate_str"), "yyMMdd")))
                               .filter(col('transaction_date') >= to_date(lit(self.last_batch_dt)))
                               .filter(col('transaction_date') <= to_date(lit(self.new_batch_dt)))
-                              .withColumn('p_banner', lit('CTR'))
+                              # .withColumn('p_banner', lit('CTR'))
+                              .withColumn('p_banner', col('banner'))
                               .withColumn('p_trans_monthid', concat(lit('20'), col("transdate_str").substr(1, 4)))
                               .drop('transdate_str'))
 
@@ -382,7 +398,7 @@ class BuildTransactionSku:
                 select distinct trim(bonuscode) as bonuscode , 'Y' as tier_flag
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
-                and banner = 'CTR'
+                and banner IN ('CTR', 'PTY')
                 and regexp_replace(keycode, '[^0-9]', '') = '1'
                 and rulestatus = 'A'
                 and bonusstatus = 'A'
@@ -418,7 +434,8 @@ class BuildTransactionSku:
                         cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as product_tier         
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference 
                 where record_type = 2
-                and banner = 'CTR'
+                -- and banner = 'CTR'
+                and banner IN ('CTR', 'PTY')
                 and rulestatus = 'A'
                 and bonusstatus = 'A'
                 and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
@@ -542,9 +559,9 @@ class BuildTransactionSku:
                   .filter(col('transnumber').substr(1, 2) == '00')
                   .filter(col('netcost') > lit(0))
                   .withColumn("transaction_date", first('orig_transdate').over(w))
-                  .withColumn('banner', lit('CTR'))
+                  .withColumn('banner_j', lit('CTR_PTY')) # Removed for PTY
                   .select('sku_int', 'cardnumber', 'originating_transnumber', 'transnumber',
-                          'product_status', 'transaction_date', 'banner')
+                          'product_status', 'transaction_date', 'banner_j')
                   .distinct()
                   # .select('sku_int','cardnumber', 'originating_transnumber', 'transnumber', 'qty', 'netcost',
                   #                      'product_status', 'transaction_date','banner')
@@ -557,7 +574,12 @@ class BuildTransactionSku:
                   # .withColumnRenamed('nc','netcost')
                   )
 
-        bonus_ref = self.bonus_reference.drop('p_banner')
+        bonus_ref = (self.bonus_reference
+                     .drop('p_banner')
+                     .withColumn('banner_join', when(col('banner') == 'CTR', 'CTR_PTY')
+                                 .when(col('banner') == 'PTY', 'CTR_PTY').otherwise(col('banner') ))
+
+                     )
 
         col_lst = bonus_ref.columns + ['sku_int', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber',
                                        # 'net_cost', 'quantity',
@@ -565,17 +587,24 @@ class BuildTransactionSku:
 
         bonus_sku = (sku_df.join(bonus_ref,  # join lms_transaction_detail with bonus_refrence
                                  [sku_df['sku_int'] == bonus_ref['product_number'],
-                                  sku_df['banner'] == bonus_ref['banner']],
+                                  sku_df['banner_j'] == bonus_ref['banner_join'] # Removed for PTY
+                                  ],
                                  'left')
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
                      .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
                      .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
                      .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
-                     .drop(bonus_ref['banner'])
+                     # .drop(bonus_ref['banner']) # Removed for PTY
                      # .withColumn('net_cost', when(sku_df['netcost'].cast(DoubleType()) >= lit(0),
                      #                              sku_df['netcost'].cast(DoubleType())).otherwise(lit(None))) # type casting in spark, you don't need to care about it
                      .select(col_lst)
-                     .withColumn('p_banner', sku_df['banner'])
+                     .withColumn('p_banner', bonus_ref['banner'])
+                     .withColumn('banner', bonus_ref['banner'])
+                     .drop(bonus_ref['banner'])
+                     .drop(bonus_ref['banner_join'])
+                     .drop(sku_df['banner_j'])
+                     .drop(col('banner_join'))
+                     .drop(col('banner_j'))
                      .withColumn("p_trans_monthid",
                                  (regexp_replace(col("transaction_date"), '\-', '').substr(1, 6)))
                      )
@@ -678,7 +707,7 @@ class BuildTransactionSku:
                                  and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
                                  and to_date(substr(pointdate, 1, 10)) <= "{new_batch_dt}"
                                     and record_type = 2
-                                    and banner = 'CTR'
+                                    and banner in ('CTR', 'PTY')
                                 order by banner, cardnumber, pointdate 
                                 ) a
                             group by  cardnumber,
@@ -1010,6 +1039,14 @@ if __name__ == '__main__':
 
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
                                                                                                      suf=suffix)
+    # # for test pty:
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write.mode('overwrite')
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty'))
+
     (ctr_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .write.mode(mode)
@@ -1078,9 +1115,7 @@ if __name__ == '__main__':
 
     sc.stop()
 
-# backfill:
-# spark-submit --master yarn /home/coco.chen/pipeline/cia_transaction_detail/pyspark/step3_ctr_product_issuance.py I dummy 25 300
-# spark-submit --master yarn /home/coco.chen/pipeline/cia_transaction_detail/pyspark/step3_ctr_product_issuance.py D dummy 20 250
-# ongoing:
-# spark-submit --master yarn /home/coco.chen/pipeline/cia_transaction_detail/pyspark/step3_ctr_product_issuance.py O 20181225000000 20 250
 
+# TEST PTY:
+# spark-submit --master yarn /home/yanwy.weiran//projects/prd_cia_trans_detail/app/extractor/demo_pty_step_3_ctr_product_issuance.py O 20210425000000 20 250
+#

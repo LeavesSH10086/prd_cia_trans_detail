@@ -54,12 +54,12 @@ create table ${BW}.prd_d_tmp_fgl_pos_detail as
                 , case
                       when cast(a.store_no as int) in (484,494)
                         and length(regexp_extract(transaction_remark, '(.*?)(Order Number)(.*?)(\\d+)(.*?)',4)) >=8
-                        then substr(regexp_extract(transaction_remark, '(.*?)(Order Number)(.*?)(\\d+)(.*?)',4), 1, 9)
+                        then cast(regexp_extract(transaction_remark, '(.*?)(Order Number)(.*?)(\\d+)(.*?)',4) as string)
                      when cast(a.store_no as int) in (484,494)
                         and length(regexp_extract(transaction_remark, '(.*?)(RMA)(.*?)(\\d+)(.*?)',4))>=8
                         then substr(regexp_extract(transaction_remark, '(.*?)(RMA)(.*?)(\\d+)(.*?)',4), 1, 9)
                      else transaction_no end as pos_str
-                , case when transaction_remark like '%Order%' then substr(regexp_extract(transaction_remark, '(.*?)(Order Number)(.*?)(\\d+)(.*?)',4), 1, 9)
+                , case when transaction_remark like '%Order%' then cast(regexp_extract(transaction_remark, '(.*?)(Order Number)(.*?)(\\d+)(.*?)',4) as string)
                        when transaction_remark like '%RMA%' then substr(regexp_extract(transaction_remark, '(.*?)(RMA)(.*?)(\\d+)(.*?)',4), 1, 9)
                        end as ecomm_order_id
                 , case when transaction_remark like '%RMA%' then 'Y' else 'N' end as ecomm_return_flag
