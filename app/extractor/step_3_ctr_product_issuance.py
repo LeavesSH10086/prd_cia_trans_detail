@@ -279,18 +279,107 @@ class BuildTransactionSku:
                         case when cast(trim(ecomm_order_id) as bigint) > 0 then 'Y' else 'N' end as ecomm_flag,
                         sum(b.qty) as quantity,
                         sum(cast(b.transaction_unit_price_amt*b.qty as double)) as sales
-                    from ctr_equity_encrypted_raw.ctr_sales_header_record a 
-                    inner join ctr_equity_encrypted_raw.ctr_sales_detail_record b
-                        on a.transaction_date = b.transaction_date
-        					and a.store_num = b.store_num
-        					and a.transaction_time = b.transaction_time
-        					and a.cashier_num = b.cashier_num
-        					and a.cashier_register_seq_num = b.cashier_register_seq_num
-                    Where a.partition_batch_ts between {start_ts} and {end_ts}
-                        and b.partition_batch_ts between {start_ts} and {end_ts}
-                        and trim(a.record_type) = 'H'
-                        and trim(b.record_type) = 'D'
-                        and transaction_unit_price_amt !=0 
+                    from (
+                    select 
+                        store_num,
+                        lms_transaction_id,
+                        loyalty_card_num,
+                       
+                        cashier_num,
+                        cashier_register_seq_num,
+                        transaction_date,
+                        transaction_time
+                        
+                    from 
+                    ctr_equity_encrypted_raw.ctr_sales_header_record
+                    Where 
+                    partition_batch_ts between {start_ts} and {end_ts}
+                    and trim(record_type) = 'H'
+                    group by 
+                        store_num,
+                        lms_transaction_id,
+                        loyalty_card_num,
+                        
+                        cashier_num,
+                        cashier_register_seq_num,
+                        transaction_date,
+                        transaction_time
+                    ) as a 
+                    inner join (
+                    select 
+transmit_date,
+transmit_time,
+store_num,
+record_type,
+posting_date,
+posting_version,
+transaction_date,
+transaction_time,
+cashier_register_seq_num,
+cashier_num,
+product_num,
+upc,
+qty,
+transaction_unit_price_amt,
+price,
+price_type,
+cost,
+cost_type,
+deal_num,
+deal_year,
+deal_origin,
+gift_registry,
+costar_invoice_num,
+original_product_num,
+ecomm_order_id,
+order_cancel_ind,
+reprocess_flag  
+from 
+ctr_equity_encrypted_raw.ctr_sales_detail_record
+Where  
+partition_batch_ts between {start_ts} and {end_ts}
+and trim(record_type) = 'D'
+and transaction_unit_price_amt !=0 
+group by 
+ transmit_date,
+transmit_time,
+store_num,
+record_type,
+posting_date,
+posting_version,
+transaction_date,
+transaction_time,
+cashier_register_seq_num,
+cashier_num,
+product_num,
+upc,
+qty,
+transaction_unit_price_amt,
+price,
+price_type,
+cost,
+cost_type,
+deal_num,
+deal_year,
+deal_origin,
+gift_registry,
+costar_invoice_num,
+original_product_num,
+ecomm_order_id,
+order_cancel_ind,
+reprocess_flag
+
+                    ) as b
+                    on a.transaction_date = b.transaction_date
+                    and a.store_num = b.store_num
+                    and a.transaction_time = b.transaction_time
+                    and a.cashier_num = b.cashier_num
+                    and a.cashier_register_seq_num = b.cashier_register_seq_num
+                    --Where a.partition_batch_ts between {start_ts} and {end_ts}
+                    --    and b.partition_batch_ts between {start_ts} and {end_ts}
+                    --    and trim(a.record_type) = 'H'
+                    --    and trim(b.record_type) = 'D'
+                    --    and transaction_unit_price_amt !=0 
                         --and b.order_cancel_ind is Null
                     group by  
                         a.transaction_date,

@@ -1,0 +1,1 @@
+create table bw_customer_analytics_preprod.test_cia_transaction_detail like bw_customer_analytics_preprod.prd_cia_transaction_detail;

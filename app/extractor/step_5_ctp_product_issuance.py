@@ -825,8 +825,8 @@ class BuildTransactionSku:
                .repartition(880, ["cardnumber", 'originating_transnumber', 'product_number', 'transaction_date'])
                )
 
-        lms.cache()
-        lms.count()
+        # lms.cache()
+        # lms.count()
         # lms.filter(col('originating_transnumber') == lit('CTP011760608201808021239362279115813')).show()
 
         # lms.filter(col('originating_transnumber') == lit('CTP011560501201812271831058967010415')).show(10, False)
@@ -859,6 +859,8 @@ class BuildTransactionSku:
                              'transactiontype', 'other_bonuscode_detail_exploded')
                      )
 
+        # lms.unpersist()
+
         product = self.ctp_product_dim
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
@@ -887,8 +889,8 @@ class BuildTransactionSku:
                .repartition(880, ['lms_transaction_id', 'product_num', 'transaction_date'])
                )  # ctp pos detail joined with store dim joined with product dim
 
-        ctp.cache()
-        ctp.count()
+        # ctp.cache()
+        # ctp.count()
         ###########################################################
 
         # ctp.filter(col('lms_transaction_id') == lit('CTP011760608201808021239362279115813')).show()
@@ -1036,7 +1038,7 @@ if __name__ == '__main__':
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
     conf.set("spark.dynamicAllocation.maxExecutors", maxExecutors)
 
-    conf.set("spark.executor.memory", "28g")
+    conf.set("spark.executor.memory", "30g")
     conf.set("spark.driver.memory", "8g")
     conf.set("spark.executor.cores", 5)
     conf.set("spark.driver.cores", 5)
@@ -1061,6 +1063,7 @@ if __name__ == '__main__':
     hc.setConf("hive.exec.dynamic.partition", "true")
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
     hc.setConf("spark.sql.parquet.writeLegacyFormat", "true")
+    hc.setConf("spark.sql.broadcastTimeout", "36000")
 
     constants = CiaTransDetailConfig()
 

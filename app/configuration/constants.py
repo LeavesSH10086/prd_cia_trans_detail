@@ -87,4 +87,6 @@ class CiaTransDetailConfig(object):
 
     # TARGET TABLES:
     # MAPPING_SUMMARY = 'bw_customer_analytics_preprod.cia_transaction_summary'
+    
+    TEST_TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.test_cia_transaction_detail'
 
