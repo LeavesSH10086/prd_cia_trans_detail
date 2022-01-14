@@ -309,7 +309,8 @@ class BuildTransactionSku:
                         b.deal_num,
                         b.deal_year,
                         b.ecomm_order_id,
-                        b.order_cancel_ind """
+                        b.order_cancel_ind 
+                        """
                                      .format(start_ts=start_ts, end_ts=end_ts, list=self.party_city_store))
                               .withColumn('lms_transaction_id',
                                           when((col('lms_id') == lit('0' * 28)),
@@ -608,6 +609,14 @@ class BuildTransactionSku:
                      .withColumn("p_trans_monthid",
                                  (regexp_replace(col("transaction_date"), '\-', '').substr(1, 6)))
                      )
+        # bonus_sku.printSchema()
+        #
+        # (bonus_sku.select()
+        #  .repartition('p_banner', 'p_trans_monthid')
+        #  .write.mode('overwrite')
+        #  .partitionBy('p_banner', 'p_trans_monthid')
+        #  .option("maxRecordsPerFile", 1000000)
+        #  .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_check_v2'))
 
         return bonus_sku
 
@@ -641,23 +650,44 @@ class BuildTransactionSku:
                                 select * , 
                                     case when originating_transnumber != transnumber then Null 
                                          when originating_transnumber = transnumber 
-                                            and transactiontype = 'Redeem' then 'Purchase'
+                                            and transactiontype like '%Redeem%' then 'Purchase'
                                         else transactiontype end as transactiontype1,
-                                    case when  transactiontype = 'Redeem' or pointtype = 'REDEEM' 
+                                    case when  transactiontype like '%Redeem%' or pointtype = 'REDEEM' 
                                             then loyaltycurrency 
                                         else 0 end as loyaltycurrency_redeemed, 
-                                    case when  transactiontype != 'Redeem' and pointtype != 'REDEEM'
+                                    case when  transactiontype not like '%Redeem%' and pointtype != 'REDEEM'
                                             then loyaltycurrency 
                                         else 0 end as loyaltycurrency_earned                     
-                                from epsilon_lms_encrypted_raw.lms_point_detail 
+                                from 
+                                (
+    
+                                select 
+                                    case 
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Exchange') then 'Exchange'
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Return') then 'Return'
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Reversal') then 'Reversal'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Exchange') then 'Exchange'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Return') then 'Return'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Reversal') then 'Reversal'
+                                    else transactiontype end as new_transactiontype,
+                                    *
+                                        
+                                    from(
+                                    
+                                    select 
+                                        collect_set(transactiontype) over (partition by originating_transnumber)  as c1,
+                                        *
+                                    from 
+                                        epsilon_lms_encrypted_raw.lms_point_detail 
                                 where partition_batch_ts in {bts}
                                  -- and partition_batch_ts > 20180915000000
                                  and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
                                  and to_date(substr(pointdate, 1, 10)) <= "{new_batch_dt}"
                                     and record_type = 2
-                                    and substr(transnumber, 1, 2) = '00'
+                                    and banner in ('CTR', 'PTY') ) as a
+                                    ) as b
                                 order by banner, cardnumber, pointdate 
-                                ) a
+                                ) as c
                             group by  cardnumber,
                                 originating_transnumber, 
                                 bonuscode
@@ -691,25 +721,46 @@ class BuildTransactionSku:
                                 collect_set(pointdate)as pointdate_array
                             from  (
                                 select * , 
-                                    case when originating_transnumber != transnumber then Null 
+                                    case when originating_transnumber != transnumber then new_transactiontype 
                                          when originating_transnumber = transnumber 
-                                            and transactiontype = 'Redeem' then 'Purchase'
-                                        else transactiontype end as transactiontype1,
-                                    case when  transactiontype = 'Redeem' or pointtype = 'REDEEM' 
+                                            and new_transactiontype like '%Redeem%' then 'Purchase'
+                                        else new_transactiontype end as transactiontype1,
+                                    case when  new_transactiontype like '%Redeem%' or pointtype = 'REDEEM' 
                                             then loyaltycurrency 
                                         else 0 end as loyaltycurrency_redeemed, 
-                                    case when  transactiontype != 'Redeem' and pointtype != 'REDEEM'
+                                    case when  new_transactiontype not like '%Redeem%' and pointtype != 'REDEEM'
                                             then loyaltycurrency 
-                                        else 0 end as loyaltycurrency_earned                     
-                                from epsilon_lms_encrypted_raw.lms_point_detail 
+                                        else 0 end as loyaltycurrency_earned                    
+                                from 
+                                (
+    
+                                select 
+                                    case 
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Exchange') then 'Exchange'
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Return') then 'Return'
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Reversal') then 'Reversal'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Exchange') then 'Exchange'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Return') then 'Return'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Reversal') then 'Reversal'
+                                    else transactiontype end as new_transactiontype,
+                                    *
+                                        
+                                    from(
+                                    
+                                    select 
+                                        collect_set(transactiontype) over (partition by originating_transnumber)  as c1,
+                                        *
+                                    from 
+                                        epsilon_lms_encrypted_raw.lms_point_detail 
                                 where partition_batch_ts between {start_ts} and {end_ts}
                                  -- and partition_batch_ts > 20180915000000
                                  and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
                                  and to_date(substr(pointdate, 1, 10)) <= "{new_batch_dt}"
                                     and record_type = 2
-                                    and banner in ('CTR', 'PTY')
+                                    and banner in ('CTR', 'PTY') ) as a
+                                    ) as b
                                 order by banner, cardnumber, pointdate 
-                                ) a
+                                ) as c
                             group by  cardnumber,
                                 originating_transnumber, 
                                 bonuscode
@@ -769,6 +820,60 @@ class BuildTransactionSku:
                                             (regexp_replace(col("transaction_datetime"), '\-', '').substr(1, 6)))
                                 .select(col_lst)
                                 )
+
+#         lms_product_issuance.printSchema()
+#         (lms_product_issuance.select('bonuscode',
+# 'bonusstatus',
+# 'description',
+# 'shortdesc',
+# 'bonusstart',
+# 'bonusend',
+# 'fixedpoints',
+# 'pointtype',
+# 'maxperperiod',
+# 'maxpervisit',
+# 'isbase',
+# 'ruledescription',
+# 'rulestart',
+# 'ruleend',
+# 'keycode',
+# 'operator',
+# 'keyvalue',
+# 'type',
+# 'pointcap',
+# 'pointcapperiod',
+# 'variablefactor',
+# 'calculationtype',
+# 'product_tier',
+# 'product_number',
+# 'product_level',
+# 'DIVISION_CD',
+# 'LOB_CD',
+# 'CATEGORY_CD',
+# 'SUBCATEGORY_CD',
+# 'FINELINE_CD',
+# 'BRAND_NAME',
+# 'SUB_BRAND_NAME',
+# 'sku_int',
+# 'cardnumber',
+#
+# 'transnumber',
+# 'product_status',
+#
+# 'transaction_date',
+# 'originating_transnumber',
+# 'earnedonvalue',
+# 'loyaltycurrency',
+# 'loyaltycurrency_redeemed',
+# 'transaction_datetime',
+# 'p_trans_monthid',
+# 'transactiontype'
+# )
+#          .repartition('p_trans_monthid')
+#          .write.mode('overwrite')
+#          .partitionBy('p_trans_monthid')
+#          .option("maxRecordsPerFile", 1000000)
+#          .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_check_v2'))
 
         return lms_product_issuance
 
@@ -1037,15 +1142,15 @@ if __name__ == '__main__':
         suffix = '_backfill_ctr_20171219_20181231'
         mode = 'overwrite'
 
-    tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
-                                                                                                     suf=suffix)
+    # tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
+    #                                                                                                  suf=suffix)
     # for test pty:
     (ctr_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .write.mode('overwrite')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty'))
+     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_V3'))
 
     # (ctr_product_issuance
     #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
@@ -1118,4 +1223,4 @@ if __name__ == '__main__':
 
 # TEST PTY:
 # spark-submit --master yarn /home/yanwy.weiran//projects/prd_cia_trans_detail/app/extractor/demo_pty_step_3_ctr_product_issuance.py O 20210425000000 20 250
-#
+# spark-submit --master yarn /home/yanwy.weiran//projects/prd_cia_trans_detail/app/extractor/demo_pty_step_3_ctr_product_issuance.py O 20211209000000 20 250

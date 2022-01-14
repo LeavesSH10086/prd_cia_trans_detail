@@ -640,16 +640,16 @@ class BuildTransactionSku:
                                 collect_set(pointdate)as pointdate_array
                             from  (
                                 select * , 
-                                    case when originating_transnumber != transnumber then Null 
+                                     case when originating_transnumber != transnumber then new_transactiontype 
                                          when originating_transnumber = transnumber 
-                                            and transactiontype like '%Redeem%' then 'Purchase'
-                                        else transactiontype end as transactiontype1,
-                                    case when  transactiontype like '%Redeem%'  or pointtype = 'REDEEM' 
+                                            and new_transactiontype like '%Redeem%' then 'Purchase'
+                                        else new_transactiontype end as transactiontype1,
+                                    case when  new_transactiontype like '%Redeem%' or pointtype = 'REDEEM' 
                                             then loyaltycurrency 
                                         else 0 end as loyaltycurrency_redeemed, 
-                                    case when  transactiontype not like '%Redeem%' and pointtype != 'REDEEM'
+                                    case when  new_transactiontype not like '%Redeem%' and pointtype != 'REDEEM'
                                             then loyaltycurrency 
-                                        else 0 end as loyaltycurrency_earned                     
+                                        else 0 end as loyaltycurrency_earned                    
                                 from epsilon_lms_encrypted_raw.lms_point_detail 
                                 where partition_batch_ts in {bts}
                                  -- and partition_batch_ts > 20180915000000
@@ -692,25 +692,46 @@ class BuildTransactionSku:
                                 collect_set(pointdate)as pointdate_array
                             from  (
                                 select * , 
-                                    case when originating_transnumber != transnumber then Null 
+                                    case when originating_transnumber != transnumber then new_transactiontype 
                                          when originating_transnumber = transnumber 
-                                            and transactiontype like '%Redeem%' then 'Purchase'
-                                        else transactiontype end as transactiontype1,
-                                    case when  transactiontype like '%Redeem%' or pointtype = 'REDEEM' 
+                                            and new_transactiontype like '%Redeem%' then 'Purchase'
+                                        else new_transactiontype end as transactiontype1,
+                                    case when  new_transactiontype like '%Redeem%' or pointtype = 'REDEEM' 
                                             then loyaltycurrency 
                                         else 0 end as loyaltycurrency_redeemed, 
-                                    case when  transactiontype not like '%Redeem%' and pointtype != 'REDEEM'
+                                    case when  new_transactiontype not like '%Redeem%' and pointtype != 'REDEEM'
                                             then loyaltycurrency 
-                                        else 0 end as loyaltycurrency_earned                     
-                                from epsilon_lms_encrypted_raw.lms_point_detail 
+                                        else 0 end as loyaltycurrency_earned                    
+                                from 
+                                (
+    
+                                select 
+                                    case 
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Exchange') then 'Exchange'
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Return') then 'Return'
+                                        when transactiontype = 'Purchase' and array_contains(c1, 'Reversal') then 'Reversal'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Exchange') then 'Exchange'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Return') then 'Return'
+                                        when transactiontype like '%Redeem%' and array_contains(c1, 'Reversal') then 'Reversal'
+                                    else transactiontype end as new_transactiontype,
+                                    *
+                                        
+                                    from(
+                                    
+                                    select 
+                                        collect_set(transactiontype) over (partition by originating_transnumber)  as c1,
+                                        *
+                                    from 
+                                        epsilon_lms_encrypted_raw.lms_point_detail 
                                 where partition_batch_ts between {start_ts} and {end_ts}
                                  -- and partition_batch_ts > 20180915000000
                                  and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
                                  and to_date(substr(pointdate, 1, 10)) <= "{new_batch_dt}"
                                     and record_type = 2
-                                    and banner in ('CTR', 'PTY')
+                                    and banner in ('CTR', 'PTY') ) as a
+                                    ) as b
                                 order by banner, cardnumber, pointdate 
-                                ) a
+                                ) as c
                             group by  cardnumber,
                                 originating_transnumber, 
                                 bonuscode
