@@ -1007,72 +1007,79 @@ if __name__ == '__main__':
     elif load_type == 'D':
         suffix = '_backfill_ctr_20171219_20181231'
         mode = 'overwrite'
-
-    tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
-                                                                                                     suf=suffix)
+    
     (ctr_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write.mode(mode)
+     .write.mode('overwrite')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .parquet(tbl_path))
+     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_V3_2'))
 
-    if load_type == 'O':
-        # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
-        hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
+    # tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
+    #                                                                                                  suf=suffix)
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write.mode(mode)
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .parquet(tbl_path))
 
-        (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}_ctr
-                        (
-                          banner string,
-                          store_num string,
-                          lms_transaction_id string, --
-                          loyalty_card_num string,
-                          transactiontype string,
-                          product_number string, --
-                          digital_product_p_code string,
-                          transaction_unit_price_amt double,
-                          price double,
-                          cost double,
-                          deal_num string,
-                          deal_year string,
-                          ecomm_order_id string,
-                          order_cancel_ind string,
-                          ecomm_flag string,
-                          quantity double,
-                          sales double,
-                          transaction_time int, --
-                          transaction_date date, --
-                          weight double,
-                          store_name string,
-                          store_province string,
-                          store_city string,
-                          store_status string,
-                          store_postal_code string,
-                          store_fsa string,
-                          division_cd string,
-                          lob_cd string,
-                          sub_lob_cd string,
-                          category_cd string,
-                          subcategory_cd string,
-                          fineline_cd string,
-                          brand_name string,
-                          sub_brand_name string,
-                          other_bonuscode_detail array<map<string,string>>,
-                          product_bonuscode_detail array<map<string,string>>,
-                          other_loyaltycurrency_earned double,
-                          product_loyaltycurrency_earned double,
-                          total_loyaltycurrency_earned double,
-                          loyaltycurrency_redeemed double,
-                          costar_invoice_num string)
-                        PARTITIONED BY (
-                          p_trans_monthid string,
-                          p_trans_dateid string)
-                        STORED AS PARQUET
-                        LOCATION
-                          'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
-                          """.format(tbl=tblname, suf=suffix)))
-
-        hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}_ctr'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    # if load_type == 'O':
+    #     # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
+    #     hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
+    # 
+    #     (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}_ctr
+    #                     (
+    #                       banner string,
+    #                       store_num string,
+    #                       lms_transaction_id string, --
+    #                       loyalty_card_num string,
+    #                       transactiontype string,
+    #                       product_number string, --
+    #                       digital_product_p_code string,
+    #                       transaction_unit_price_amt double,
+    #                       price double,
+    #                       cost double,
+    #                       deal_num string,
+    #                       deal_year string,
+    #                       ecomm_order_id string,
+    #                       order_cancel_ind string,
+    #                       ecomm_flag string,
+    #                       quantity double,
+    #                       sales double,
+    #                       transaction_time int, --
+    #                       transaction_date date, --
+    #                       weight double,
+    #                       store_name string,
+    #                       store_province string,
+    #                       store_city string,
+    #                       store_status string,
+    #                       store_postal_code string,
+    #                       store_fsa string,
+    #                       division_cd string,
+    #                       lob_cd string,
+    #                       sub_lob_cd string,
+    #                       category_cd string,
+    #                       subcategory_cd string,
+    #                       fineline_cd string,
+    #                       brand_name string,
+    #                       sub_brand_name string,
+    #                       other_bonuscode_detail array<map<string,string>>,
+    #                       product_bonuscode_detail array<map<string,string>>,
+    #                       other_loyaltycurrency_earned double,
+    #                       product_loyaltycurrency_earned double,
+    #                       total_loyaltycurrency_earned double,
+    #                       loyaltycurrency_redeemed double,
+    #                       costar_invoice_num string)
+    #                     PARTITIONED BY (
+    #                       p_trans_monthid string,
+    #                       p_trans_dateid string)
+    #                     STORED AS PARQUET
+    #                     LOCATION
+    #                       'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
+    #                       """.format(tbl=tblname, suf=suffix)))
+    # 
+    #     hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}_ctr'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
 
     print("--- %s seconds before sc.stop()---" % (time.time() - start_time))
 
@@ -1083,3 +1090,5 @@ if __name__ == '__main__':
 # spark-submit --master yarn /home/coco.chen/pipeline/cia_transaction_detail/pyspark/step3_ctr_product_issuance.py D dummy 20 250
 # ongoing:
 # spark-submit --master yarn /home/coco.chen/pipeline/cia_transaction_detail/pyspark/step3_ctr_product_issuance.py O 20181225000000 20 250
+
+# spark-submit --master yarn /home/yanwy.weiran//projects/prd_cia_trans_detail/app/extractor/org_step_3_ctr_product_issuance.py O 20220101000000 20 250
