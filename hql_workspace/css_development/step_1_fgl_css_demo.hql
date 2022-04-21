@@ -1,6 +1,6 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-01' --hivevar NEW_BATCH_DT='2022-03-28'
+--  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2022-04-13'
 ----------------------------------------------------------------------------------
 
 
@@ -103,6 +103,9 @@ select
     item.retail_txn_line_item_type_code,
     item.item_number,
     item.upc_number,
+    item.item_usage_code,
+    item.is_merchandised,
+    item.item_non_merchandise_code,
     round(avg(item.actual_entry_price), 2) as actual_entry_price,
     coalesce(round(avg(item.discount_amount), 2), 0.0) as discount_amount,
     round(avg(item.regular_unit_price), 2) as regular_unit_price,
@@ -144,7 +147,7 @@ from
     item.serial_number,
     item.rtl_txn_line_item_status_code,
     item.card_upc_number,
-    item.is_merchandised,
+    case when item.is_merchandised then 'Y' else 'N' end as is_merchandised,
     item.receipt_sequence_number,
     item.gift_receipt_quantity ,
     item.cost,
@@ -196,7 +199,7 @@ group by
     item.serial_number,
     item.rtl_txn_line_item_status_code,
     item.card_upc_number,
-    item.is_merchandised,
+    case when item.is_merchandised then 'Y' else 'N' end,
     item.receipt_sequence_number,
     item.gift_receipt_quantity ,
     item.cost,
@@ -216,6 +219,9 @@ group by
     item.retail_txn_line_item_type_code,
     item.item_number,
     item.upc_number,
+    item.item_usage_code,
+    item.is_merchandised,
+    item.item_non_merchandise_code,
     item.transaction_date
 
 ),
@@ -286,8 +292,12 @@ select
     txn.fulfillment_system_code,
 
     agg_item.retail_txn_line_item_type_code,
+    collect_set(agg_item.retail_txn_line_item_type_code) over (partition by agg_item.transaction_id, agg_item.transaction_date) as check_type,
     agg_item.item_number,
     agg_item.upc_number,
+    agg_item.item_usage_code,
+    agg_item.is_merchandised,
+    agg_item.item_non_merchandise_code,
     agg_item.actual_entry_price,
     agg_item.regular_unit_price,
     agg_item.quantity,
@@ -333,11 +343,20 @@ main.transaction_id,
 cast(cast(main.transaction_number as int) as string) as transaction_no,
 main.original_transaction_id,
 main.order_number as ecomm_order_id,
+case when main.retail_store_number in ('484','494')  then 'Y' else 'N' end as ecomm_store_flag,
 main.order_timestamp,
 main.consignment_code,
 main.begin_timestamp,
 main.lane_number as register_num,
 cast(cast(main.operator_id as int) as string) as cashier_no,
+case
+    when size(sort_array(main.check_type)) = 1 and concat_ws("|", sort_array(main.check_type)) = concat_ws("|", array('SALE')) then 'SALE'
+    when size(sort_array(main.check_type)) = 1 and concat_ws("|", sort_array(main.check_type)) = concat_ws("|", array('RETURN')) then 'RETURN'
+    when size(sort_array(main.check_type)) = 2 and concat_ws("|", sort_array(main.check_type))  = concat_ws("|", array('RETURN', 'SALE'))  then 'EXCHANGE'
+    else 'SALE' end as check_type,
+case when main.retail_store_number in ('484','494')  then main.order_number
+    when  main.order_number is not null then main.order_number
+    else main.transaction_number end as pos_str,
 main.transaction_type_code,
 main.fulfillment_system_code,
 main.retail_txn_line_item_type_code,
@@ -351,6 +370,9 @@ main.discount_amount,
 main.sales,
 main.card_number,
 main.properties_data,
+main.item_usage_code,
+main.is_merchandised,
+main.item_non_merchandise_code,
 main.transaction_date
 from
     ${BW}.ay_css_pos_detail_v2 as main;
@@ -358,35 +380,35 @@ from
 
 ------------------------prdupcee------------------
 
-DROP TABLE IF EXISTS ${BW}.prd_d_prdupcee_org;
-create table ${BW}.prd_d_prdupcee_org as
-select  *
-from (select *,
-    max(partition_batch_ts)  OVER (PARTITION BY prd_upc, prd_lvl_child) as max_pdate
-    from fgl_pmm_unencrypted_raw.prdupcee) a
-where a.max_pdate = partition_batch_ts
-    ;
+-- DROP TABLE IF EXISTS ${BW}.prd_d_prdupcee_org;
+-- create table ${BW}.prd_d_prdupcee_org as
+-- select  *
+-- from (select *,
+--     max(partition_batch_ts)  OVER (PARTITION BY prd_upc, prd_lvl_child) as max_pdate
+--     from fgl_pmm_unencrypted_raw.prdupcee) a
+-- where a.max_pdate = partition_batch_ts
+--     ;
 
 -------------------------Product dim table-------------------------
 
-DROP TABLE IF EXISTS ${BW}.prd_fgl_product_current_dim;
-create table ${BW}.prd_fgl_product_current_dim as
-select
-distinct
-cast(sku_src_sys_id as string) as pid,
-regexp_replace(trim(sku_num), '^0+', '') as product_number ,
-regexp_replace(trim(division_num), '^0+', '') as DIVISION_CD,
-regexp_replace(trim(department_num), '^0+', '') as LOB_CD,
-regexp_replace(trim(sub_department_num), '^0+', '') as SUB_LOB_CD,
-regexp_replace(trim(class_num), '^0+', '') as CATEGORY_CD,
-regexp_replace(trim(sub_class_num), '^0+', '') as SUBCATEGORY_CD,
-regexp_replace(trim(style_num), '^0+', '') as FINELINE_CD,
-brand_nm as BRAND_NAME,
-
-cast(prim_upc_cd as string) as prd_upc,
-'' as upc_type,
-brand_type_nm as SUB_BRAND_NAME
-
-from eim_unencrypted.base_fgl_product_dim
-where
-record_current_ind = 1   ;
+-- DROP TABLE IF EXISTS ${BW}.ay_fgl_product_current_dim;
+-- create table ${BW}.ay_fgl_product_current_dim as
+-- select
+-- distinct
+-- cast(sku_src_sys_id as string) as pid,
+-- regexp_replace(trim(sku_num), '^0+', '') as product_number ,
+-- regexp_replace(trim(division_num), '^0+', '') as DIVISION_CD,
+-- regexp_replace(trim(department_num), '^0+', '') as LOB_CD,
+-- regexp_replace(trim(sub_department_num), '^0+', '') as SUB_LOB_CD,
+-- regexp_replace(trim(class_num), '^0+', '') as CATEGORY_CD,
+-- regexp_replace(trim(sub_class_num), '^0+', '') as SUBCATEGORY_CD,
+-- regexp_replace(trim(style_num), '^0+', '') as FINELINE_CD,
+-- brand_nm as BRAND_NAME,
+--
+-- cast(prim_upc_cd as string) as prd_upc,
+-- '' as upc_type,
+-- brand_type_nm as SUB_BRAND_NAME
+--
+-- from eim_unencrypted.base_fgl_product_dim
+-- where
+-- record_current_ind = 1   ;

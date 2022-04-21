@@ -259,7 +259,24 @@ on  agg_item.transaction_id = lms.transaction_id
 
 
 
-
+SELECT 
+distinct base_organization_unit_dim.sbu_cd, base_organization_unit_dim.organization_unit_status_cd,
+	    case when base_organization_unit_dim.banner_cd = 'MKS' then 'MRK'
+	         when base_organization_unit_dim.banner_cd = 'SC' then 'SPC'
+	         else base_organization_unit_dim.banner_cd end as bnr,
+	    case when base_organization_unit_dim.banner_cd = 'MKS' and base_organization_unit_dim.geographic_region_nm like 'Quebec%' then 'Lequipeur'
+	         when base_organization_unit_dim.banner_cd = 'MKS' then 'MRK'
+	         when base_organization_unit_dim.banner_cd = 'SC' then 'SPC'
+	         else base_organization_unit_dim.banner_cd end as banner_final,
+	    case when  base_organization_unit_dim.organization_unit_num like 'M%' then cast(substr(base_organization_unit_dim.organization_unit_num, 2,3) as int)
+	         else cast(base_organization_unit_dim.organization_unit_num as int)
+	         end as org_store_num
+	    , base_organization_unit_dim.organization_unit_num,base_organization_unit_dim.organization_unit_nm, base_organization_unit_dim.geographic_region_nm
+	FROM eim_unencrypted.base_organization_unit_dim
+	WHERE base_organization_unit_dim.record_current_ind = 1
+	-- and organization_unit_status_cd = 'A'
+	and base_organization_unit_dim.organization_unit_type_id = 11
+	and base_organization_unit_dim.banner_cd in ('CTR','CTP','SC','MKS','ATM')
 
 
 

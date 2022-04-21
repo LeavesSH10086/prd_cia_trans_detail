@@ -9,6 +9,11 @@ class CiaTransDetailConfig(object):
     TMP_FGL_POS_DETAIL = 'bw_customer_analytics2.prd_d_tmp_fgl_pos_detail'
     V_TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.prd_d_v_tmp_pos_detail_fgl'
     PRDUPCEE = 'bw_customer_analytics2.prd_d_prdupcee'
+    # CSS staging table
+    # Testing
+    # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl'
+    # Prod
+    CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.prd_css_tmp_pos_detail_fgl'
 
     # step_1_fgl_setup.hql loyalty input
 
@@ -38,10 +43,16 @@ class CiaTransDetailConfig(object):
     
     # step_4_other_banner_product_issuance.py loyalty input
     FGL_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_fgl_product_current_dim'
+    BASE_FGL_PRODUCT_DIM = 'eim_unencrypted.base_fgl_product_dim'
     # PRDUPCEE = 'bw_customer_analytics2.prd_d_prdupcee'
     MARKS_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_marks_product_current_dim'
     # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
     TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.prd_d_v_tmp_pos_detail_fgl'
+
+    # Testing
+    # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl'
+    # Prod
+    # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.prd_css_tmp_pos_detail_fgl'
 
 
     #####################################################################################

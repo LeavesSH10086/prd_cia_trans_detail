@@ -33,8 +33,11 @@ class BuildTransactionSku:
                     POS : 201410128~20171218
             - 'D':  LMS : 20171218~20181225
                     POS : 20171218~20181225
+            Need to check if date it between 20181225~20220325 for switching the Auditworks / CSS
+            - 'A':  LMS : 20181225~current
+                    POS : 20181225~20220325
             - 'O':  LMS : 20181225~current
-                    POS : 20181225~current
+                    POS : 20220325~current
         :param last_batch_ts:
         """
         self.load_type = load_type
@@ -110,12 +113,12 @@ class BuildTransactionSku:
                                         )"""
 
         else:
-            self.last_batch_ts = last_batch_ts
-            self.last_batch_dt = str(last_batch_ts)[:4] + '-' + str(last_batch_ts)[4:6] + '-' + str(last_batch_ts)[6:8]
+            self.last_batch_ts = last_batch_ts   # Start date with 14 digits YYYYMMDD000000
+            self.last_batch_dt = str(last_batch_ts)[:4] + '-' + str(last_batch_ts)[4:6] + '-' + str(last_batch_ts)[6:8]  # Start date YYYY-DD-MM
             # self.new_batch_ts = str((datetime.now() - timedelta(days=30))
             #                         .strftime("%Y%m%d%H%M%S"))
-            self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
-            self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")
+            self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S")) # End date: today 20220404160629
+            self.new_batch_dt = datetime.now().strftime("%Y-%m-%d") # End date YYYY-DD-MM
 
         self.marks_product_dim = self.marks_product_dim()
         self.fgl_product_dim = self.fgl_product_dim()
@@ -169,6 +172,11 @@ class BuildTransactionSku:
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType())
                          ]
+
+    def check_date_css(self):
+
+        return
+
 
     def lms_bonus_reference(self):
         spc_tier_offercode = (hc.sql("""
