@@ -1,6 +1,6 @@
 ----------------------------------------------------------------------------------
 -- Test:
---  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2022-04-13'
+-- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-30' --hivevar NEW_BATCH_DT='2022-05-05'
 ----------------------------------------------------------------------------------
 
 
@@ -106,13 +106,10 @@ select
     item.item_usage_code,
     item.is_merchandised,
     item.item_non_merchandise_code,
-    round(avg(item.actual_entry_price), 2) as actual_entry_price,
-    coalesce(round(avg(item.discount_amount), 2), 0.0) as discount_amount,
+    sum(item.actual_entry_price)/sum(item.quantity) as actual_entry_price,
+    coalesce(avg(item.discount_amount), 0.0) as discount_amount,
     round(avg(item.regular_unit_price), 2) as regular_unit_price,
-    case
-        when retail_txn_line_item_type_code = 'SALE' then sum(item.quantity)
-        else sum(item.quantity * -1)
-    end as quantity,
+    sum(item.quantity) as quantity,
     round(avg(item.cost), 2) as cost,
     item.transaction_date
 from
@@ -125,7 +122,11 @@ from
     item.retail_txn_line_item_type_code,
     item.hierarchy_id,
     item.hierarchy_level,
-    item.quantity,
+    --     item.quantity,
+    case
+        when retail_txn_line_item_type_code = 'SALE' then item.quantity
+        else item.quantity * -1
+    end as quantity,
     item.actual_unit_price,
     item.transaction_id,
     item.rtl_txn_line_item_seq_number,
@@ -177,7 +178,11 @@ group by
     item.retail_txn_line_item_type_code,
     item.hierarchy_id,
     item.hierarchy_level,
-    item.quantity,
+    --     item.quantity,
+    case
+        when retail_txn_line_item_type_code = 'SALE' then item.quantity
+        else item.quantity * -1
+    end,
     item.actual_unit_price,
     item.transaction_id,
     item.rtl_txn_line_item_seq_number,
@@ -343,7 +348,7 @@ main.transaction_id,
 cast(cast(main.transaction_number as int) as string) as transaction_no,
 main.original_transaction_id,
 main.order_number as ecomm_order_id,
-case when main.retail_store_number in ('484','494')  then 'Y' else 'N' end as ecomm_store_flag,
+case when main.retail_store_number in ('484','494','6997')  then 'Y' else 'N' end as ecomm_store_flag,
 main.order_timestamp,
 main.consignment_code,
 main.begin_timestamp,
@@ -354,7 +359,7 @@ case
     when size(sort_array(main.check_type)) = 1 and concat_ws("|", sort_array(main.check_type)) = concat_ws("|", array('RETURN')) then 'RETURN'
     when size(sort_array(main.check_type)) = 2 and concat_ws("|", sort_array(main.check_type))  = concat_ws("|", array('RETURN', 'SALE'))  then 'EXCHANGE'
     else 'SALE' end as check_type,
-case when main.retail_store_number in ('484','494')  then main.order_number
+case when main.retail_store_number in ('484','494','6997')  then main.order_number
     when  main.order_number is not null then main.order_number
     else main.transaction_number end as pos_str,
 main.transaction_type_code,

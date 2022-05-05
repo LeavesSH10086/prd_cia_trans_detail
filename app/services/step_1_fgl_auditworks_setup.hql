@@ -3,7 +3,7 @@
 -- STORE_LOOKUP: bw_customer_analytics2.store_lookup
 ------------------------------------------------------------------------------------------------------------------------
 -- 2022-04-22
--- ADDING END DATE FOR CSS DATA
+-- ADDING END DATE FOR CSS DATA --> Removed, End date has missing data for partition date batch
 -- ADDING PHL ECOMM STORE
 -- Editor: Alston
 ------------------------------------------------------------------------------------------------------------------------
@@ -15,7 +15,7 @@ SELECT
 ROW_NUMBER() OVER (PARTITION BY av_transaction_id ORDER BY partition_batch_ts desc) as o_rn
 from fgl_auditworks_encrypted_raw.av_transaction_header a
 where
-      a.partition_batch_ts between  ${BATCH_START_TS} and ${NEW_BATCH_TS}
+      a.partition_batch_ts >=  ${BATCH_START_TS}
   and a.TRANSACTION_VOID_FLAG < 1;
 
 
@@ -28,7 +28,7 @@ from  fgl_auditworks_encrypted_raw.av_transaction_line  b
 
             where b.line_object_type = 1
             and b.line_action in (1,2)
-            and b.partition_batch_ts between  ${BATCH_START_TS} and ${NEW_BATCH_TS}
+            and b.partition_batch_ts >=  ${BATCH_START_TS}
             and b.line_void_flag = 0
             and b.VOIDING_REVERSAL_FLAG = 1;
 
@@ -37,7 +37,7 @@ create table ${BW}.prd_d_av_merchandise_detail as
 select *,
             max(partition_batch_ts) over (partition by av_transaction_id) as latest_partition_batch_ts
      from fgl_auditworks_unencrypted_raw.av_merchandise_detail
-     where partition_batch_ts between  ${BATCH_START_TS} and ${NEW_BATCH_TS};
+     where partition_batch_ts >=  ${BATCH_START_TS};
 
 
 drop table if exists ${BW}.prd_d_tmp_fgl_pos_detail;

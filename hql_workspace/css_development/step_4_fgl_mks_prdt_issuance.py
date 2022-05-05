@@ -1,5 +1,5 @@
 # Testing:
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_4_fgl_mks_prdt_issuance.py O 20220228000000 15 120
+# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_4_fgl_mks_prdt_issuance.py O 20220330000000 15 120
 
 import sys, os
 sys.path.append(os.getcwd())

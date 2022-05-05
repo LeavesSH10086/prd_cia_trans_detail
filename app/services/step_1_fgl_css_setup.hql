@@ -1,6 +1,6 @@
 ----------------------------------------------------------------------------------
 -- Test:
---  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2022-04-13'
+--  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2022-04-28'
 ----------------------------------------------------------------------------------
 
 
@@ -97,26 +97,8 @@ ecom.consignment_code,
 ecom.transaction_date
 ),
 
-agg_item as (
+item as (
 select
-    item.transaction_id,
-    item.retail_txn_line_item_type_code,
-    item.item_number,
-    item.upc_number,
-    item.item_usage_code,
-    item.is_merchandised,
-    item.item_non_merchandise_code,
-    round(avg(item.actual_entry_price), 2) as actual_entry_price,
-    coalesce(round(avg(item.discount_amount), 2), 0.0) as discount_amount,
-    round(avg(item.regular_unit_price), 2) as regular_unit_price,
-    case
-        when retail_txn_line_item_type_code = 'SALE' then sum(item.quantity)
-        else sum(item.quantity * -1)
-    end as quantity,
-    round(avg(item.cost), 2) as cost,
-    item.transaction_date
-from
-    (select
     item.transaction_line_item_uid,
     item.actual_entry_price,
     item.discount_amount,
@@ -125,7 +107,10 @@ from
     item.retail_txn_line_item_type_code,
     item.hierarchy_id,
     item.hierarchy_level,
-    item.quantity,
+    case
+        when retail_txn_line_item_type_code = 'SALE' then item.quantity
+        else item.quantity * -1
+    end as quantity,
     item.actual_unit_price,
     item.transaction_id,
     item.rtl_txn_line_item_seq_number,
@@ -161,7 +146,15 @@ from
     item.item_usage_code,
     item.manually_entered_price_flag,
     item.final_sale_code,
-    item.transaction_date
+    item.transaction_date,
+    COUNT(distinct item.actual_entry_price) over (partition by -- Only when actual entry prices are different then 2+ else 1
+        item.transaction_id,
+        item.retail_txn_line_item_type_code,
+        item.item_number,
+        item.upc_number,
+        item.item_usage_code,
+        item.item_non_merchandise_code,
+        item.transaction_date) as row_count
 from
     fgl_css_financial_encrypted_raw_plus.retail_txn_line_item as item
 where
@@ -177,7 +170,10 @@ group by
     item.retail_txn_line_item_type_code,
     item.hierarchy_id,
     item.hierarchy_level,
-    item.quantity,
+    case
+        when retail_txn_line_item_type_code = 'SALE' then item.quantity
+        else item.quantity * -1
+    end,
     item.actual_unit_price,
     item.transaction_id,
     item.rtl_txn_line_item_seq_number,
@@ -213,7 +209,30 @@ group by
     item.item_usage_code,
     item.manually_entered_price_flag,
     item.final_sale_code,
-    item.transaction_date) as item
+    item.transaction_date
+
+        ),
+
+
+agg_item as (
+select
+    item.transaction_id,
+    item.retail_txn_line_item_type_code,
+    item.item_number,
+    item.upc_number,
+    item.item_usage_code,
+    item.is_merchandised,
+    item.item_non_merchandise_code,
+
+    round(abs(sum(item.actual_entry_price)/sum(item.quantity)), 3) as actual_entry_price,
+    coalesce(avg(item.discount_amount), 0.0) as discount_amount,
+    round(avg(item.regular_unit_price), 2) as regular_unit_price,
+    sum(item.quantity) as quantity,
+    round(avg(item.cost), 2) as cost,
+    item.transaction_date
+from
+     item
+where row_count > 1
 group by
     item.transaction_id,
     item.retail_txn_line_item_type_code,
@@ -223,7 +242,34 @@ group by
     item.is_merchandised,
     item.item_non_merchandise_code,
     item.transaction_date
+union all
+select
+    item.transaction_id,
+    item.retail_txn_line_item_type_code,
+    item.item_number,
+    item.upc_number,
+    item.item_usage_code,
+    item.is_merchandised,
+    item.item_non_merchandise_code,
 
+    round(avg(item.actual_entry_price),3) as actual_entry_price,
+    coalesce(avg(item.discount_amount), 0.0) as discount_amount,
+    round(avg(item.regular_unit_price), 2) as regular_unit_price,
+    sum(item.quantity) as quantity,
+    round(avg(item.cost), 2) as cost,
+    item.transaction_date
+from
+     item
+where row_count = 1
+group by
+    item.transaction_id,
+    item.retail_txn_line_item_type_code,
+    item.item_number,
+    item.upc_number,
+    item.item_usage_code,
+    item.is_merchandised,
+    item.item_non_merchandise_code,
+    item.transaction_date
 ),
 
 ecom_org as (
@@ -263,6 +309,8 @@ ecom_org as (
         fgl_css_financial_encrypted_raw_plus.retail_transaction_online as ecom
     where
         transaction_date between date_sub('${LAST_BATCH_DT}', 30) and  '${NEW_BATCH_DT}'
+    and
+        order_timestamp is not null
     group by
     ecom.transaction_id,
     ecom.order_number,
@@ -343,7 +391,7 @@ main.transaction_id,
 cast(cast(main.transaction_number as int) as string) as transaction_no,
 main.original_transaction_id,
 main.order_number as ecomm_order_id,
-case when main.retail_store_number in ('484','494')  then 'Y' else 'N' end as ecomm_store_flag,
+case when main.retail_store_number in ('484','494','6997')  then 'Y' else 'N' end as ecomm_store_flag,
 main.order_timestamp,
 main.consignment_code,
 main.begin_timestamp,
@@ -354,7 +402,7 @@ case
     when size(sort_array(main.check_type)) = 1 and concat_ws("|", sort_array(main.check_type)) = concat_ws("|", array('RETURN')) then 'RETURN'
     when size(sort_array(main.check_type)) = 2 and concat_ws("|", sort_array(main.check_type))  = concat_ws("|", array('RETURN', 'SALE'))  then 'EXCHANGE'
     else 'SALE' end as check_type,
-case when main.retail_store_number in ('484','494')  then main.order_number
+case when main.retail_store_number in ('484','494','6997')  then main.order_number
     when  main.order_number is not null then main.order_number
     else main.transaction_number end as pos_str,
 main.transaction_type_code,
