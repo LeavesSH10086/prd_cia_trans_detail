@@ -696,7 +696,7 @@ class BuildTransactionSku:
                 final.p_trans_monthid
                 from final
             
-            """.format(tbl=constants.CSS_V_TMP_POS_DETAIL,
+            """.format(tbl=constants.TEST_CSS_V_TMP_POS_DETAIL,
                        start_dt=start_date,
                        end_dt=self.new_batch_dt)
         )

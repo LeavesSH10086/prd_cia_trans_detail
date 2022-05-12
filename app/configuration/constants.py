@@ -11,7 +11,7 @@ class CiaTransDetailConfig(object):
     PRDUPCEE = 'bw_customer_analytics2.prd_d_prdupcee'
     # CSS staging table
     # Testing
-    # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl'
+    TEST_CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl'
     # Prod
     CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.prd_css_tmp_pos_detail_fgl'
 
