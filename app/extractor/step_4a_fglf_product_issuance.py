@@ -288,6 +288,7 @@ class BuildTransactionSku:
 
     def fglf_store(self):
         """
+        Use filter: banner_cd not in ('ATM','SPC') to exclude store number: 484/270 for ATM/SPC
         :return: a dataframe which contains the most current ctr store info
         """
         store = (hc.sql("""
@@ -297,6 +298,7 @@ class BuildTransactionSku:
                          as rownumber
                 from {tbl}
                 where sbu_cd in ('FGL')
+                and banner_cd not in ('SPC', 'ATM', 'MRK', 'PHL') 
                 """
                         .format(tbl=constants.STORE_LOOKUP))
                  .filter(col('rownumber') == lit(1)))

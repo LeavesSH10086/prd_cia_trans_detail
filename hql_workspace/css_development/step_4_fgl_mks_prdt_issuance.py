@@ -591,7 +591,8 @@ class BuildTransactionSku:
                     main.store_num,
                     main.transaction_id as pos_transaction_id,
                     main.register_num,
-                    main.transaction_date,
+                    ------ main.transaction_date,
+                    substring(main.min_transaction_datetime,1,10) as transaction_date,
                     case 
                         when main.ecomm_order_id is not null then 'Y'
                         else 'N' end 
@@ -635,8 +636,8 @@ class BuildTransactionSku:
                     
                     main.cost,
                     main.card_number,
-                    substring(regexp_replace(main.transaction_date, '-', ''), 1, 6) as p_trans_monthid,
-                    
+                    ----- substring(regexp_replace(main.transaction_date, '-', ''), 1, 6) as p_trans_monthid,
+                    regexp_replace(substring(main.min_transaction_datetime,1,7), '-', '') as p_trans_monthid,
                     case 
                         when store.str_storid is not null then store.str_storid
                         else store.store_num end 
@@ -647,8 +648,9 @@ class BuildTransactionSku:
                         else lpad(cast(main.register_num as string), 4, '0') end 
                     as str_opid,
                     
-                    regexp_replace(main.transaction_date, '-', '') as str_date,
-                    
+                    ----- regexp_replace(main.transaction_date, '-', '') as str_date,
+                    regexp_replace(substring(main.min_transaction_datetime,1,10), '-', '') as str_date,
+                    regexp_replace(substring(main.min_transaction_datetime, 12, 8), ':', '') as transaction_time,
                     case 
                         when main.ecomm_store_flag = 'Y' and main.check_type = 'SALE' then main.pos_str
                         when main.ecomm_store_flag = 'Y' and main.check_type = 'RETURN' then concat('RTN', main.pos_str)
@@ -660,8 +662,12 @@ class BuildTransactionSku:
             store
             on main.store_num = store.store_num
             where 
-             main.transaction_date >= '{start_dt}'
+            main.transaction_date >= '{start_dt}'
             and main.transaction_date <= '{end_dt}' 
+            -------------------------- To use oder creation date:
+            -------------------------- No need to change 
+            -- substring(main.min_transaction_datetime,1,10) between '{start_dt}' and '{end_dt}' 
+             
             and main.is_merchandised = 'Y'
             )
             
@@ -682,7 +688,7 @@ class BuildTransactionSku:
                 case 
                     when final.fixed_transaction_type_code in ('SALE', 'EXCHANGE') then coalesce(final.lms_transaction_id, concat(final.banner, final.str_storid1, final.str_opid, final.str_date, final.str_trans_num)) 
                     when final.fixed_transaction_type_code = 'RETURN' and final.ecomm_store_flag = 'Y' then concat(final.banner, final.str_storid1, final.str_opid, final.str_date, final.str_trans_num)
-                    when final.banner = 'PHL' then coalesce(final.lms_transaction_id, concat(final.banner, final.str_storid1, final.str_opid, final.str_date, final.str_trans_num, 'NONLOYALTY')) 
+                    --- when final.banner = 'PHL' then coalesce(final.lms_transaction_id, concat(final.banner, final.str_storid1, final.str_opid, final.str_date, final.str_trans_num, 'NONLOYALTY')) 
                     else coalesce(final.lms_transaction_id, concat(final.banner, final.str_storid1, final.str_opid, final.str_date, final.str_trans_num)) 
                     end as lms_transaction_id,
                 final.banner as p_banner,
@@ -1739,10 +1745,10 @@ class BuildTransactionSku:
         ################################################################################################################
         (final
          .write
-         .saveAsTable('bw_customer_analytics2.ay_test_css_fgl_final_v1',
+         .saveAsTable('bw_customer_analytics2.ay_test_css_fgl_final_v2',
                       format='orc',
                       mode='overwrite',
-                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_css_fgl_final_v1')
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_css_fgl_final_v2')
          )
 
         # Checked & founded ...

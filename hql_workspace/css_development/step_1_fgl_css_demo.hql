@@ -1,13 +1,14 @@
 ----------------------------------------------------------------------------------
 -- Test:
+-- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2022-05-05'
 -- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-30' --hivevar NEW_BATCH_DT='2022-05-05'
 ----------------------------------------------------------------------------------
 
 
 
-drop table if exists ${BW}.ay_css_pos_detail_v2;
+drop table if exists ${BW}.ay_css_pos_detail_v3;
 
-create table ${BW}.ay_css_pos_detail_v2 as
+create table ${BW}.ay_css_pos_detail_v3 as
 
 with txn as (
 select
@@ -338,9 +339,9 @@ on  agg_item.transaction_id = ecom_org.transaction_id
 ----------------- Prepare for CIA -------------------------------
 --
 --
-drop view if exists ${BW}.ay_css_tmp_pos_detail_fgl;
+drop view if exists ${BW}.ay_css_tmp_pos_detail_fgl_v2;
 
-create view ${BW}.ay_css_tmp_pos_detail_fgl as
+create view ${BW}.ay_css_tmp_pos_detail_fgl_v2 as
 
 select
 main.retail_store_number as store_num,
@@ -378,9 +379,12 @@ main.properties_data,
 main.item_usage_code,
 main.is_merchandised,
 main.item_non_merchandise_code,
-main.transaction_date
+main.transaction_date,
+case
+    when cast(main.retail_store_number as int) in (484, 494, 6997) and size(sort_array(main.check_type)) = 1 and concat_ws("|", sort_array(main.check_type)) = concat_ws("|", array('SALE')) then main.order_timestamp
+    else main.begin_timestamp end as min_transaction_datetime
 from
-    ${BW}.ay_css_pos_detail_v2 as main;
+    ${BW}.ay_css_pos_detail_v3 as main;
 
 
 ------------------------prdupcee------------------

@@ -499,9 +499,17 @@ class BuildTransactionSku:
                         .format(tbl=constants.STORE_LOOKUP))
                  .filter(col('rownumber') == lit(1)))
 
-        store_mapping = hc.sql("""select ctfs_store_num,  banner,
-                                        cast(bu_store_num as int) as bu_store_num
-                                        from bw_customer_analytics2.prd_ctfs_store_mapping""")
+        store_mapping = hc.sql("""select 
+                                ctfs_store_num,  banner,
+                                cast(bu_store_num as int) as bu_store_num
+                                from bw_customer_analytics2.prd_ctfs_store_mapping
+                                union all 
+                                select 
+                                    ctfs_store_num,
+                                    'PHL' as banner,
+                                    cast(bu_store_num as int) as bu_store_num
+                                from 
+                                    bw_customer_analytics2.prd_phl_ctfs_store_mapping""")
 
         store_lookup = (store
                         .join(store_mapping,
@@ -509,8 +517,20 @@ class BuildTransactionSku:
                                store["banner"] == store_mapping["banner"]],
                               "left")
                         .withColumn('str_storid',
-                                    when(store_mapping['bu_store_num'].isNull(),
-                                         concat(lit('4'), store["store_num"].cast(StringType())))
+                                    when(
+                                        (
+                                                (store_mapping['bu_store_num'].isNull())
+                                                &
+                                                (str_length(store["store_num"].cast(StringType())) == lit(3))
+                                        ),
+                                        concat(lit('4'), store["store_num"].cast(StringType())))
+                                    .when(
+                                        (
+                                                (store_mapping['bu_store_num'].isNull())
+                                                &
+                                                (str_length(store["store_num"].cast(StringType())) == lit(4))
+                                        ),
+                                        store["store_num"].cast(StringType()))
                                     .otherwise(store_mapping['ctfs_store_num']))
                         .select(store['store_num'],
                                 store['store_name'],
@@ -544,8 +564,11 @@ class BuildTransactionSku:
                         a.store_postal_code,
                         a.store_fsa,
                         a.banner as store_banner,
-                        case when b.bu_store_num is null then concat('4', a.store_num)
-                        else b.ctfs_store_num end as str_storid,
+                        case 
+                            when b.bu_store_num is null and length(cast(a.store_num as string)) = 3 then concat('4', a.store_num)
+                            when b.bu_store_num is null and length(cast(a.store_num as string)) = 4 then  a.store_num
+                            else b.ctfs_store_num end 
+                        as str_storid,
                         b.ctfs_store_num, 
                         b.bu_store_num
                         from (
@@ -571,9 +594,16 @@ class BuildTransactionSku:
                         as a 
                         left join 
                         ( select 
-                        ctfs_store_num,  banner,
-                        cast(bu_store_num as int) as bu_store_num
-                        from bw_customer_analytics2.prd_ctfs_store_mapping
+                                ctfs_store_num,  banner,
+                                cast(bu_store_num as int) as bu_store_num
+                                from bw_customer_analytics2.prd_ctfs_store_mapping
+                                union all 
+                                select 
+                                    ctfs_store_num,
+                                    'PHL' as banner,
+                                    cast(bu_store_num as int) as bu_store_num
+                                from 
+                                    bw_customer_analytics2.prd_phl_ctfs_store_mapping
                         ) as b
                         on a.store_num = b.bu_store_num
                         and a.banner = b.banner

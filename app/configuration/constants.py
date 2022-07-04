@@ -11,9 +11,11 @@ class CiaTransDetailConfig(object):
     PRDUPCEE = 'bw_customer_analytics2.prd_d_prdupcee'
     # CSS staging table
     # Testing
-    TEST_CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl'
+    TEST_CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl_v2'
     # Prod
     CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.prd_css_tmp_pos_detail_fgl'
+    # Backfill
+    BK_CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.bk_prd_css_tmp_pos_detail_fgl'
 
     # step_1_fgl_setup.hql loyalty input
 
@@ -50,10 +52,17 @@ class CiaTransDetailConfig(object):
     TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.prd_d_v_tmp_pos_detail_fgl'
 
     # Testing
-    # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl'
+    # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl_v2'
     # Prod
     # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.prd_css_tmp_pos_detail_fgl'
+    # Backfill:
+    BK_TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.bk_prd_d_v_tmp_pos_detail_fgl'
 
+    # Prepord version:
+    BASE_ECTM_ITEM_CHANGE_FCT = 'edt_encrypted_etl_working.backfill_base_ctc_loyalty_ectm_transaction_item_change_fct'
+
+    # Prod
+    # BASE_ECTM_ITEM_CHANGE_FCT = 'eim_encrypted.base_ctc_loyalty_ectm_transaction_item_change_fct'
 
     #####################################################################################
     # step_4a_fglf_product_issuance.py output
