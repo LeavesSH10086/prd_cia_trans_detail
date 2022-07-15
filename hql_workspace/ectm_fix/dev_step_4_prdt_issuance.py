@@ -1,12 +1,14 @@
+#  Develop completed, move to backfill folder!!!!!!!!!!!!!
+
 # Before testing:
 #
-# beeline -f /home/yanwy.weiran//projects/prd_cia_trans_detail/app/services/step_1_fgl_auditworks_setup.hql --hivevar 'BW=bw_customer_analytics2' --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=2022062700000
-# beeline -f /home/yanwy.weiran//projects/prd_cia_trans_detail/app/services/step_1_fgl_css_setup.hql --hivevar 'BW=bw_customer_analytics2' --hivevar LAST_BATCH_DT='2022-01-01' --hivevar NEW_BATCH_DT='2022-06-27'
-# beeline -f /home/yanwy.weiran//projects/prd_cia_trans_detail/app/services/step_2_marks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20220627000000
+# beeline -f /home/yanwy.weiran//projects/prd_cia_trans_detail/app/services/step_1_fgl_auditworks_setup.hql --hivevar 'BW=bw_customer_analytics2' --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20220711000000
+# beeline -f /home/yanwy.weiran//projects/prd_cia_trans_detail/app/services/step_1_fgl_css_setup.hql --hivevar 'BW=bw_customer_analytics2' --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2022-07-11'
+# beeline -f /home/yanwy.weiran//projects/prd_cia_trans_detail/app/services/step_2_marks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20220711000000
 #
 # Testing:
 # spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/ectm_fix/dev_step_4_prdt_issuance.py O 20220101000000 15 120
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/ectm_fix/dev_step_4_prdt_issuance.py O 20220519000000 15 120
+
 import sys, os
 
 sys.path.append(os.getcwd())
@@ -2183,28 +2185,36 @@ class BuildTransactionSku:
         ################################################################################################################
         # Write test table Start
         ################################################################################################################
-        (product_issuance
-         .write
-         .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_v3',
-                      format='orc',
-                      mode='overwrite',
-                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_v3')
-         )
-
-        (other_issuance
-         .write
-         .saveAsTable('bw_customer_analytics2.ay_test_other_issuance_v3',
-                      format='orc',
-                      mode='overwrite',
-                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_other_issuance_v3')
-         )
+        # (product_issuance
+        #  .write
+        #  .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_v3',
+        #               format='orc',
+        #               mode='overwrite',
+        #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_v3')
+        #  )
+        #
+        # (other_issuance
+        #  .write
+        #  .saveAsTable('bw_customer_analytics2.ay_test_other_issuance_v3',
+        #               format='orc',
+        #               mode='overwrite',
+        #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_other_issuance_v3')
+        #  )
+        #
+        # (detail
+        #  .write
+        #  .saveAsTable('bw_customer_analytics2.ay_test_detail_v3',
+        #               format='orc',
+        #               mode='overwrite',
+        #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_detail_v3')
+        #  )
 
         (detail
          .write
-         .saveAsTable('bw_customer_analytics2.ay_test_detail_v3',
+         .saveAsTable('bw_customer_analytics2.ay_dev_cia_txn_dtl_ectm_v4',
                       format='orc',
                       mode='overwrite',
-                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_detail_v3')
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_dev_cia_txn_dtl_ectm_v4')
          )
 
     # @staticmethod

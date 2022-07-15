@@ -388,7 +388,7 @@ create view ${BW}.prd_css_tmp_pos_detail_fgl as
 select
 main.retail_store_number as store_num,
 main.transaction_id,
-cast(cast(main.transaction_number as int) as string) as transaction_no,
+cast(cast(main.transaction_number as bigint) as string) as transaction_no,
 main.original_transaction_id,
 main.order_number as ecomm_order_id,
 case when main.retail_store_number in ('484','494','6997')  then 'Y' else 'N' end as ecomm_store_flag,
@@ -396,7 +396,7 @@ main.order_timestamp,
 main.consignment_code,
 main.begin_timestamp,
 main.lane_number as register_num,
-cast(cast(main.operator_id as int) as string) as cashier_no,
+cast(cast(main.operator_id as bigint) as string) as cashier_no,
 case
     when size(sort_array(main.check_type)) = 1 and concat_ws("|", sort_array(main.check_type)) = concat_ws("|", array('SALE')) then 'SALE'
     when size(sort_array(main.check_type)) = 1 and concat_ws("|", sort_array(main.check_type)) = concat_ws("|", array('RETURN')) then 'RETURN'
