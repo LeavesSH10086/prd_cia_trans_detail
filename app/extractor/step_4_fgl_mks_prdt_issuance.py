@@ -488,7 +488,7 @@ class BuildTransactionSku:
                              as rownumber
                     from {tbl}
                     where (
-                                sbu_cd = 'FGL' and 
+                                sbu_cd in ('FGL', 'MRK') and 
                                 banner_cd in ('SPC', 'ATM', 'MRK', 'PHL') 
                                 )
                                 or (

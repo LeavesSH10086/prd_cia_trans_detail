@@ -339,11 +339,13 @@ class BuildTransactionSku:
                                                 file_creation_date, terminal_number, bt_local_trans_date, bt_local_trans_time)  as max_number_of_times_printed,    
                                              number_of_times_printed,   
                                              amended_trn_sequence
-                                       from ctp_bulloch_encrypted_raw.bt9000_transactions
+                                       from
+                                       (select distinct * from ctp_bulloch_encrypted_raw.bt9000_transactions
                                        where partition_batch_ts >= {last_batch_ts} and partition_batch_ts <= {new_batch_ts} 
                                            and linked_with_for_transaction_void is null
                                            and Have_Completed_Transaction = 1
-                                           and voided_transaction is null
+                                           and voided_transaction is null 
+                                        ) as b
                                            ) a                                           
                                     where ((max_amended_trn_sequence =  amended_trn_sequence) or  max_amended_trn_sequence is Null) 
                                     and   ((max_number_of_times_printed =  number_of_times_printed) or  max_number_of_times_printed is Null) """
@@ -373,14 +375,13 @@ class BuildTransactionSku:
                         sum(litres) as quantity,
                         sum(total) as sales,
                         'Y' as gas_flag
-                    from  ctp_bulloch_encrypted_raw.bt9000_tran_gas i 
-                    Where i.partition_batch_ts between {start_ts} and {end_ts}
-                        --and file_creation_date >= {start_ts}
-                        --and file_creation_date <= {end_ts}
+                    from  
+                    (select distinct * from ctp_bulloch_encrypted_raw.bt9000_tran_gas 
+                    Where partition_batch_ts between {start_ts} and {end_ts}
                         and total is not Null
                         and total  > 0 
                         and ((reason_code != 11) or (reason_code is null))
-                        and sale_type in ('S', 'C')
+                        and sale_type in ('S', 'C') ) as i
                     group by  
                         sequence, 
                         station_id, 
@@ -408,14 +409,15 @@ class BuildTransactionSku:
                         sum(quantity) as quantity,
                         sum(total_without_tax) as sales,
                         'N' as gas_flag
-                    from  ctp_bulloch_encrypted_raw.bt9000_tran_item i 
-                    Where i.partition_batch_ts between {start_ts} and {end_ts}
+                    from  
+                    (select distinct * from 
+                    ctp_bulloch_encrypted_raw.bt9000_tran_item 
+                    Where partition_batch_ts between {start_ts} and {end_ts}
                         and ((item_void != 1 ) or (item_void is null))
                         and total_without_tax is not Null
                         and price is not null 
                         and ((reason_code != 11) or (reason_code is null))
-                        --and file_creation_date >= {start_ts}
-                        --and file_creation_date <= {end_ts}
+                        ) i
                     group by  
                         sequence, 
                         station_id, 

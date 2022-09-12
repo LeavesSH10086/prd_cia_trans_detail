@@ -51,6 +51,8 @@ class CiaTransDetailConfig(object):
     # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
     TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.prd_d_v_tmp_pos_detail_fgl'
 
+    CSS_MRK_POS_DETAIL = 'eim_encrypted.base_mks_sales_item_fct'
+
     # Testing
     # CSS_V_TMP_POS_DETAIL = 'bw_customer_analytics2.ay_css_tmp_pos_detail_fgl_v2'
     # Prod
