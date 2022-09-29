@@ -54,5 +54,7 @@ if __name__ == '__main__':
 
     # SHOW CREATE TABLE bw_customer_analytics_preprod.cia_transaction_summary
 # conda deactivate;
+# hdfs dfs -rm -r hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/bk_cia_transaction_detail_2020
+# drop table bw_customer_analytics_preprod.bk_cia_transaction_detail_2020
 
 # spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/fix_bugs/bk_ctr_2yrs.py

@@ -193,6 +193,7 @@ class BuildTransactionSku:
 
     def ctr_product_dim(self):
         """
+        ##### [20220915 Brand Offers]##################################################
         :return: ctr_product_current_dim which contains product hierarchy in data frame
         """
         product = (hc.sql("""
@@ -205,7 +206,8 @@ class BuildTransactionSku:
         merch_subcat_cd as SUBCATEGORY_CD,
         merch_hierarchy_fineline_cd as FINELINE_CD,
         brand_nm as BRAND_NAME,
-        sub_brand_nm as SUB_BRAND_NAME
+        sub_brand_nm as SUB_BRAND_NAME,
+        upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
         from eim_unencrypted.base_ctr_product_current_dim
         where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP')
         and product_num_source_cd in ('IMS','MDM')
@@ -463,67 +465,80 @@ class BuildTransactionSku:
     def lms_bonus_reference(self):
         """
 
-        :return: returns a dataframe which is at a bonuscode X sku level
-                 additional note: epsilon_lms_unencrypted_raw.lms_bonus_reference contains both product related offers and "other" non-product specific offers. Example
-                    1) product offers: buy any product from Living get 25 times ECTM  (Living is a tier 1, division offer)
-                    2) non_product offers: spend $50 get $10 off
-                 for a lower tier product offer such as category offer (tier 3), 4 lines will be found in epsilon_lms_unencrypted_raw.lms_bonus_reference with the same offer codes, here's a breakdown:
-                    1) a header record
-                    2) a record with keycode = 1 <- division
-                    3) a record with keycode = 2 <- LOB
-                    4) a record with keycode = 3 <- category <- we only want to read in the lowest hierarchy level record
-                 Therefore, the challenge in this step is to get the LOWEST tier for product offer then join to the relevant SKUs in product_dim
-                 To minimize the data volume of the output dataaset, we can first read on bonus offers which are still 'Active' in market
-                 Bonus_code as of up till now, are all unique (not reused)
-        """
+                :return: returns a dataframe which is at a bonuscode X sku level
+                         additional note: epsilon_lms_unencrypted_raw.lms_bonus_reference contains both product related offers and "other" non-product specific offers. Example
+                            1) product offers: buy any product from Living get 25 times ECTM  (Living is a tier 1, division offer)
+                            2) non_product offers: spend $50 get $10 off
+                         for a lower tier product offer such as category offer (tier 3), 4 lines will be found in epsilon_lms_unencrypted_raw.lms_bonus_reference with the same offer codes, here's a breakdown:
+                            1) a header record
+                            2) a record with keycode = 1 <- division
+                            3) a record with keycode = 2 <- LOB
+                            4) a record with keycode = 3 <- category <- we only want to read in the lowest hierarchy level record
+                         Therefore, the challenge in this step is to get the LOWEST tier for product offer then join to the relevant SKUs in product_dim
+                         To minimize the data volume of the output dataaset, we can first read on bonus offers which are still 'Active' in market
+                         Bonus_code as of up till now, are all unique (not reused)
+                """
 
         ctr_tier_offercode = (hc.sql("""
-                select distinct trim(bonuscode) as bonuscode , 'Y' as tier_flag
-                from epsilon_lms_unencrypted_raw.lms_bonus_reference
-                where record_type = 2
-                and banner IN ('CTR', 'PTY')
-                and regexp_replace(keycode, '[^0-9]', '') = '1'
-                and rulestatus = 'A'
-                and bonusstatus = 'A'
-                and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
-                and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
-                """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+                        select distinct trim(bonuscode) as bonuscode , 'Y' as tier_flag
+                        from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                        where record_type = 2
+                        and banner IN ('CTR', 'PTY')
+                        and regexp_replace(keycode, '[^0-9]', '') = '1'
+                        and rulestatus = 'A'
+                        and bonusstatus = 'A'
+                        and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                        and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                        """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                               )
+        ##### [20220915 Brand Offers]##################################################
+        ctr_brand_offercode = (hc.sql("""
+                                select distinct trim(bonuscode) as bonuscode , 'Y' as brand_flag
+                                from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                                where record_type = 2
+                                and banner IN ('CTR', 'PTY')
+                                and keycode = 'BRAND'
+                                and rulestatus = 'A'
+                                and bonusstatus = 'A'
+                                and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                                and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                                """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+                               )
 
         ctr_bonus = (hc.sql("""select distinct 
-                        banner	,
-                        bonuscode	,
-                        bonusstatus	,
-                        description	,
-                        shortdesc	,
-                        from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
-                        from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
-                        fixedpoints , --(BONUS_POINT_FIXED_VALUE_QTY)
-                        pointtype	,
-                        maxperperiod	,
-                        maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
-                        isbase	,
-                        ruledescription	,
-                        from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
-                        from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
-                        keycode	,
-                        operator,
-                        keyvalue,
-                        type,
-                        pointcap, -- (BONUS_POINT_LIFETIME_CAP_QTY)
-                        pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
-                        variablefactor	,
-                        calculationtype	,
-                        cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as product_tier         
-                from epsilon_lms_unencrypted_raw.lms_bonus_reference 
-                where record_type = 2
-                -- and banner = 'CTR'
-                and banner IN ('CTR', 'PTY')
-                and rulestatus = 'A'
-                and bonusstatus = 'A'
-                and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
-                and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
-                """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt)
+                                banner	,
+                                bonuscode	,
+                                bonusstatus	,
+                                description	,
+                                shortdesc	,
+                                from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
+                                from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
+                                fixedpoints , --(BONUS_POINT_FIXED_VALUE_QTY)
+                                pointtype	,
+                                maxperperiod	,
+                                maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
+                                isbase	,
+                                ruledescription	,
+                                from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
+                                from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                                keycode	,
+                                operator,
+                                keyvalue,
+                                type,
+                                pointcap, -- (BONUS_POINT_LIFETIME_CAP_QTY)
+                                pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
+                                variablefactor	,
+                                calculationtype	,
+                                cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as product_tier         
+                        from epsilon_lms_unencrypted_raw.lms_bonus_reference 
+                        where record_type = 2
+                        -- and banner = 'CTR'
+                        and banner IN ('CTR', 'PTY')
+                        and rulestatus = 'A'
+                        and bonusstatus = 'A'
+                        and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                        and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                        """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt)
                             )
                      )
 
@@ -550,6 +565,10 @@ class BuildTransactionSku:
                     .withColumn('max_tier', max('product_tier').over(w))
                     .filter(col('product_tier') == col('max_tier'))
                     )
+        ##### [20220915 Brand Offers]##################################################
+        ctr_brand = (ctr_bonus.join(ctr_brand_offercode, 'bonuscode', 'inner')
+                     .withColumn('product_level', lit('BRAND'))
+                     )
 
         product = self.ctr_product_dim
 
@@ -576,16 +595,19 @@ class BuildTransactionSku:
         fl = fl.join(product, fl['keyvalue'] == product['FINELINE_CD']).select(col_lst)  # product X bonus_code level
         sku = sku.join(product, sku['keyvalue_int'] == product['product_number']).select(
             col_lst)  # product X bonus_code level
-
+        brnd = ctr_brand.join(product, ctr_brand['keyvalue'] == product['BRAND_NAME_CLEAN']).select(
+            col_lst)  # product X bonus_code level
+        ##### [20220915 Brand Offers]##################################################
         bonus_reference = (div
                            .unionByName(lob)
                            .unionByName(cat)
                            .unionByName(sbc)
                            .unionByName(fl)
                            .unionByName(sku)
+                           .unionByName(brnd)
                            .withColumn('p_banner', col('banner'))
                            )  # product X bonus_code level
-
+        ##### [20220915 Brand Offers]##################################################
         return bonus_reference
 
     def product_bonus_code_mapping(self):
