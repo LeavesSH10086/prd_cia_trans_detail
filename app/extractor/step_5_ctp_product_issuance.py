@@ -376,7 +376,35 @@ class BuildTransactionSku:
                         sum(total) as sales,
                         'Y' as gas_flag
                     from  
-                    (select distinct * from ctp_bulloch_encrypted_raw.bt9000_tran_gas 
+                    (select distinct
+                    station_id,
+                    shift_number,
+                    file_creation_date,
+                    sequence,
+                    pump,
+                    hose,
+                    grade,
+                    back_office_grade,
+                    pos_grade,
+                    service_type,
+                    english_description,
+                    french_description,
+                    deal_number,
+                    reason_code,
+                    prepay_status,
+                    sale_type,
+                    start_of_prepay,
+                    virtual_pump,
+                    gasoline_coupons,
+                    prepay_amount,
+                    unmodified_total,
+                    litres,
+                    unmodified_price ,
+                    price ,
+                    total,
+                    hst,
+                    gst,
+                    pst from ctp_bulloch_encrypted_raw.bt9000_tran_gas 
                     Where partition_batch_ts between {start_ts} and {end_ts}
                         and total is not Null
                         and total  > 0 
@@ -410,7 +438,7 @@ class BuildTransactionSku:
                         sum(total_without_tax) as sales,
                         'N' as gas_flag
                     from  
-                    (select distinct * from 
+                    (select  * from 
                     ctp_bulloch_encrypted_raw.bt9000_tran_item 
                     Where partition_batch_ts between {start_ts} and {end_ts}
                         and ((item_void != 1 ) or (item_void is null))

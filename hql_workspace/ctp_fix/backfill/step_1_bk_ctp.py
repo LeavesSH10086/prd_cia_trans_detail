@@ -50,7 +50,7 @@ if __name__ == '__main__':
 
     main_table = hc.sql("""
     select * from bw_customer_analytics_preprod.prd_cia_transaction_detail 
-    where p_banner IN ('CTP')
+    where p_banner IN ('CTP', 'HUS')
     and p_trans_dateid >='20210101'
     """)
 
