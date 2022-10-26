@@ -169,6 +169,7 @@ class BuildTransactionSku:
         """
         This is mark product table
         eim_unencrypted.base_mks_product_dim
+        ##### [20220915 Brand Offers]##################################################
         :return:
         """
         product = (hc.sql("""
@@ -182,7 +183,8 @@ class BuildTransactionSku:
                             regexp_replace(trim(comodity_cd), '^0+', '') as CATEGORY_CD,              
                             regexp_replace(trim(dissection_cd), '^0+', '') as SUBCATEGORY_CD,       
                             regexp_replace(trim(style_cd), '^0+', '') as FINELINE_CD,              
-                            brand_nm as BRAND_NAME
+                            brand_nm as BRAND_NAME,
+                            upper(regexp_replace(substr(brand_nm, 1, 20), '[^0-9A-Za-z]+', ''))as brand_name_cleaned
             from eim_unencrypted.base_mks_product_dim
             where  
             record_current_ind = 1  
@@ -215,11 +217,11 @@ class BuildTransactionSku:
 
         :return:
         """
-        spc_tier_offercode = (hc.sql("""
-                select distinct 'FGL' as b, trim(bonuscode) as bonuscode , 'Y' as tier_flag
+        mrk_tier_offercode = (hc.sql("""
+                select distinct 'MRK' as b, trim(bonuscode) as bonuscode , 'Y' as tier_flag
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
-                and banner = 'SPC'
+                and banner = 'MRK'
                 and regexp_replace(keycode, '[^0-9]', '') = '1'
                 and rulestatus = 'A'
                 and bonusstatus = 'A'
@@ -227,6 +229,19 @@ class BuildTransactionSku:
                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                 """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                               )
+        ##### [20220915 Brand Offers]##################################################
+        mrk_brand_offercode = (hc.sql("""
+                               select distinct trim(bonuscode) as bonuscode , 'Y' as brand_flag
+                               from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                               where record_type = 2
+                               and banner IN ('MRK')
+                               and keycode = 'BRAND'
+                               and rulestatus = 'A'
+                               and bonusstatus = 'A'
+                               and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                               and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                               """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+                               )
 
         bonus = (hc.sql("""select distinct 
                         case 
@@ -283,7 +298,7 @@ class BuildTransactionSku:
                                'ruleend'
                                )
 
-        tier = (bonus.join(spc_tier_offercode, ['bonuscode', 'b'], 'left')
+        tier = (bonus.join(mrk_tier_offercode, ['bonuscode', 'b'], 'left')
                 .withColumn('product_level',
                             when(bonus['product_tier'] == lit(1), lit('DIVISION'))
                             .when(bonus['product_tier'] == lit(2), lit('LOB'))
@@ -296,6 +311,14 @@ class BuildTransactionSku:
                 .withColumn('max_tier', max('product_tier').over(w))
                 .filter(col('product_tier') == col('max_tier'))
                 )
+        ##### [20220915 Brand Offers]##################################################
+        mrk_brand = (bonus.join(mrk_brand_offercode, 'bonuscode', 'inner')
+                     .withColumn('product_level', lit('BRAND'))
+                     .withColumn('brand_name_c',
+                                 upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", ""))
+                                 )
+                     .withColumn('b', lit('MRK'))
+                     )
 
         marks_product = (self.marks_product_dim
                          .withColumn('b', lit('MRK'))
@@ -369,6 +392,11 @@ class BuildTransactionSku:
                                   sku['b'] == product['b']], 'left')
                .drop(product['b'])
                .select(col_lst))
+        brnd = (mrk_brand.join(product, [mrk_brand['brand_name_c'] == product['brand_name_cleaned'],
+                                         mrk_brand['b'] == product['b']])
+                .drop(product['b'])
+                .select(col_lst))
+        ##### [20220915 Brand Offers]##################################################
 
         bonus_reference = (div
                            .unionByName(lob)
@@ -377,6 +405,7 @@ class BuildTransactionSku:
                            .unionByName(sbc)
                            .unionByName(fl)
                            .unionByName(sku)
+                           .unionByName(brnd)
                            .withColumn('p_banner', col('banner'))
                            )
 
@@ -486,9 +515,9 @@ class BuildTransactionSku:
                 or 
                 header_trk_num is not null
                 )
-    
+
             ),
-    
+
             store as (
                 select 
                     lpad(cast(a.store_num as string), 4, '0') as store_num,
@@ -499,7 +528,7 @@ class BuildTransactionSku:
                     a.store_postal_code,
                     a.store_fsa,
                     a.banner as store_banner
-    
+
                     from (
                         select 
                         distinct 
@@ -519,16 +548,16 @@ class BuildTransactionSku:
                     as a 
                     where a.rownumber = 1
                 ),
-    
-    
+
+
             main_t as (
             select 
                 'MRK' as banner, 
                 'MRK' as p_banner,
-    
+
                 main.product_num,
                 main.product_line_id,
-    
+
                 case 
                     when main.store_num = '0344' then '6344'
                     else main.store_num 
@@ -544,12 +573,12 @@ class BuildTransactionSku:
                     when main.item_return_qty < 0  then item_return_qty
                     else 0 
                 end as quantity,
-    
+
                 case 
                     when main.item_price = 0 then round(main.item_extended_retail/(main.item_transaction_qty + main.item_return_qty), 2)
                     else round(main.item_price,2) 
                 end as price,
-    
+
                 case 
                     when (item_transaction_qty + item_return_qty) = 0 then 0 
                     when item_transaction_qty > 0 and item_price <> 0 then round((item_price - abs(mrkdown_amt_retail)/item_transaction_qty) , 2)
@@ -562,7 +591,7 @@ class BuildTransactionSku:
                 main.item_total_retail as sales,
                 'NA' as  order_cancel_ind,
                 ecom_txn.ecomm_order_id,
-    
+
                 main.lms_transaction_id,
                 main.loyalty_card_num,
                 main.item_cost,
@@ -576,29 +605,29 @@ class BuildTransactionSku:
                     when main.store_num = '0344' then 'Y'
                     else 'N' 
                 end as ecomm_flag,
-    
+
                 regexp_replace(transaction_date, '-', '') as yyyymmdd,
-    
+
                 case 
                     when main.store_num = '0344' and main.transaction_date < '2018-12-17' then '999'
                     when main.store_num = '0344' and main.transaction_date >= '2018-12-17' then '9999'
                     else lpad(cast(register_num as string), 4, '0')
                 end as terminal_id,
-    
+
                 case
                     when main.store_num = '0344' and main.transaction_date < '2018-12-17' then coalesce(substring(ecomm_order_id, 2, 8), lpad(cast(source_transaction_num as string), 9 ,'0'))
                     when main.store_num = '0344' and main.transaction_date >= '2018-12-17' then coalesce(cast(ecomm_order_id as string), lpad(cast(source_transaction_num as string), 9 ,'0'))
                     else lpad(cast(source_transaction_num as string), 9 ,'0')
                 end as tran_num,
-    
-    
+
+
                 store.store_name,
                 store.store_province,
                 store.store_city,
                 store.store_status,
                 store.store_postal_code,
                 store.store_fsa
-    
+
                 from 
                     eim_encrypted.base_mks_sales_item_fct as main 
                 left join 
@@ -612,8 +641,8 @@ class BuildTransactionSku:
                 where 
                 main.transaction_date between '{start_dt}' and '{end_dt}'
                 )
-    
-    
+
+
             select 
                 banner, 
                 p_banner,
@@ -640,7 +669,7 @@ class BuildTransactionSku:
                 store_postal_code,
                 store_fsa,
                 substring(yyyymmdd, 1, 6) as p_trans_monthid,
-    
+
                 transaction_tm as transaction_time,
                 round(avg(item_cost),2) as cost
                 -- loyalty_card_num,
@@ -649,7 +678,7 @@ class BuildTransactionSku:
                 -- item_extended_retail,
                 -- mrkdown_amt_retail,
                 -- mrkdown_amt_cost,
-    
+
             from main_t
             group by 
                 banner, 
@@ -674,8 +703,8 @@ class BuildTransactionSku:
                 store_fsa,
                 p_trans_monthid,
                 transaction_time
-    
-    
+
+
             """.format(tbl=constants.CSS_MRK_POS_DETAIL,
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
@@ -1258,7 +1287,6 @@ class BuildTransactionSku:
                     'brand_name',
                     'sub_brand_name']
 
-
         marks = (marks
                  .join(marks_product, marks['product_num'] == marks_product['product_number'], 'left')
                  .drop(marks_product['product_id'])
@@ -1403,7 +1431,6 @@ class BuildTransactionSku:
                   )
 
         return detail
-
 
     # @staticmethod
     # def time_func(func):

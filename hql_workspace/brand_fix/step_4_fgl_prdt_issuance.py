@@ -1,7 +1,7 @@
 # Testing:
 # spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_4_fgl_mks_prdt_issuance.py O 20220811000000 15 120
 # Brand offer testing:
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/brand_fix/step_4_fgl_prdt_issuance.py O 20220811000000 20 250
+# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/brand_fix/step_4_fgl_prdt_issuance.py O 20220101000000 20 250
 import sys, os
 
 sys.path.append(os.getcwd())
@@ -182,7 +182,7 @@ class BuildTransactionSku:
                 else cast(prim_upc_cd as string) end as prd_upc,
                 '' as upc_type,
                 brand_type_nm as SUB_BRAND_NAME,
-                upper(regexp_replace(substr(brand_nm, 1, 20), '[^\\w+]', ''))as brand_name_cleaned
+                upper(regexp_replace(substr(brand_nm, 1, 20), '[^0-9A-Za-z]+', ''))as brand_name_cleaned
             from 
                 eim_unencrypted.base_fgl_product_dim
             where 
@@ -367,8 +367,8 @@ class BuildTransactionSku:
                      .withColumn('product_level', lit('BRAND'))
                      .withColumn('brand_name_c',
                                  when(
-                                     upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^\\w+]", "")).like("HELLYHANSEN%"), lit('HELLYHANSEN'))
-                                .otherwise(upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^\\w+]", "")))
+                                     upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")).like("HELLYHANSEN%"), lit('HELLYHANSEN'))
+                                .otherwise(upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")))
                                  )
                      .withColumn('b', lit('FGL'))
                      )
@@ -1626,13 +1626,13 @@ if __name__ == '__main__':
     ################################################################################################################
     # Write test table Start
     ################################################################################################################
-    (product_issuance
-     .write
-     .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_fgl',
-                  format='orc',
-                  mode='overwrite',
-                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
-     )
+    # (product_issuance
+    #  .write
+    #  .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_fgl',
+    #               format='orc',
+    #               mode='overwrite',
+    #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
+    #  )
 
     # Checked & founded ...
 
@@ -1640,31 +1640,31 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    # dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
-    #
-    # if load_type == 'O':
-    #     suffix = ''
-    #     mode = 'append'
-    # elif load_type == 'I':
-    #     suffix = '_backfill_other_20141028_20171130'
-    #     mode = 'overwrite'
-    # elif load_type == 'D':
-    #     suffix = '_backfill_other_20171201_20181231'
-    #     mode = 'overwrite'
-    #
-    # (product_issuance
-    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .write.mode(mode)
-    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .option("maxRecordsPerFile", 1000000)
-    #  # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
-    #  #          .format(tblname=tblname.lower())))
-    #  .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-    #           .format(tblname=tblname.lower(), suf=suffix)))
-    #
-    # print('IT GETS HERE')
-    #
-    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+
+    if load_type == 'O':
+        suffix = ''
+        mode = 'append'
+    elif load_type == 'I':
+        suffix = '_backfill_other_20141028_20171130'
+        mode = 'overwrite'
+    elif load_type == 'D':
+        suffix = '_backfill_other_20171201_20181231'
+        mode = 'overwrite'
+
+    (product_issuance
+     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .write.mode(mode)
+     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .option("maxRecordsPerFile", 1000000)
+     # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
+     #          .format(tblname=tblname.lower())))
+     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
+              .format(tblname=tblname.lower(), suf=suffix)))
+
+    print('IT GETS HERE')
+
+    hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
 
     sc.stop()
 

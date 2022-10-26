@@ -161,7 +161,7 @@ class BuildTransactionSku:
 
     def fgl_product_dim(self):
         """
-
+        ##### [20220915 Brand Offers]##################################################
         :return:
         """
         product = (hc.sql("""
@@ -180,7 +180,8 @@ class BuildTransactionSku:
                 case when cast(prim_upc_cd as string) = '' then null 
                 else cast(prim_upc_cd as string) end as prd_upc,
                 '' as upc_type,
-                brand_type_nm as SUB_BRAND_NAME
+                brand_type_nm as SUB_BRAND_NAME,
+                upper(regexp_replace(substr(brand_nm, 1, 20), '[^0-9A-Za-z]+', ''))as brand_name_cleaned
             from 
                 eim_unencrypted.base_fgl_product_dim
             where 
@@ -220,7 +221,7 @@ class BuildTransactionSku:
         #            .filter(col('prd_upc') != lit(''))
         #            .distinct()
         #            )
-
+        ##### [20220915 Brand Offers]##################################################
         product = (product
                    .select(product['pid'].alias('PRODUCT_ID'),
                            product['product_number'],
@@ -233,7 +234,9 @@ class BuildTransactionSku:
                            product['BRAND_NAME'],
                            product['prd_upc'],
                            product['upc_type'],
-                           product['SUB_BRAND_NAME'])
+                           product['SUB_BRAND_NAME'],
+                           product['brand_name_cleaned']
+                           )
                    .filter(col('prd_upc') != lit(''))
                    .distinct()
                    )
@@ -260,14 +263,15 @@ class BuildTransactionSku:
     def lms_bonus_reference(self):
         """
         No partition in the query, need to fix in future!!
-
+        ##### [20220915 Brand Offers]##################################################
+        Adding Brand Offers. Adding ATM/PHL for futures
         :return:
         """
         spc_tier_offercode = (hc.sql("""
                 select distinct 'FGL' as b, trim(bonuscode) as bonuscode , 'Y' as tier_flag
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
-                and banner = 'SPC'
+                and banner IN ('SPC', 'ATM', 'PHL')
                 and regexp_replace(keycode, '[^0-9]', '') = '1'
                 and rulestatus = 'A'
                 and bonusstatus = 'A'
@@ -275,6 +279,19 @@ class BuildTransactionSku:
                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                 """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                               )
+        ##### [20220915 Brand Offers]##################################################
+        spc_brand_offercode = (hc.sql("""
+                               select distinct trim(bonuscode) as bonuscode , 'Y' as brand_flag
+                               from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                               where record_type = 2
+                               and banner IN ('SPC', 'ATM', 'PHL')
+                               and keycode = 'BRAND'
+                               and rulestatus = 'A'
+                               and bonusstatus = 'A'
+                               and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                               and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                               """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+                               )
 
         bonus = (hc.sql("""select distinct 
                         case 
@@ -344,6 +361,16 @@ class BuildTransactionSku:
                 .withColumn('max_tier', max('product_tier').over(w))
                 .filter(col('product_tier') == col('max_tier'))
                 )
+        ##### [20220915 Brand Offers]##################################################
+        fgl_brand = (bonus.join(spc_brand_offercode, 'bonuscode', 'inner')
+                     .withColumn('product_level', lit('BRAND'))
+                     .withColumn('brand_name_c',
+                                 when(
+                                     upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")).like("HELLYHANSEN%"), lit('HELLYHANSEN'))
+                                .otherwise(upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")))
+                                 )
+                     .withColumn('b', lit('FGL'))
+                     )
 
         fgl_product = (self.fgl_product_dim.filter(col('prd_upc') != lit(''))
                        .withColumn('b', lit('FGL'))
@@ -417,7 +444,11 @@ class BuildTransactionSku:
                                   sku['b'] == product['b']], 'left')
                .drop(product['b'])
                .select(col_lst))
-
+        brnd = (fgl_brand.join(product, [fgl_brand['brand_name_c'] == product['brand_name_cleaned'],
+                                         fgl_brand['b'] == product['b']])
+                .drop(product['b'])
+                .select(col_lst))
+        ##### [20220915 Brand Offers]##################################################
         bonus_reference = (div
                            .unionByName(lob)
                            .unionByName(sbl)
@@ -425,9 +456,10 @@ class BuildTransactionSku:
                            .unionByName(sbc)
                            .unionByName(fl)
                            .unionByName(sku)
+                           .unionByName(brnd)
                            .withColumn('p_banner', col('banner'))
                            )
-
+        ##### [20220915 Brand Offers]##################################################
         ################################################################################################################
         # Write test table Start
         ################################################################################################################
@@ -1551,6 +1583,7 @@ class BuildTransactionSku:
     #         print("--- %s seconds after sc.stop()---" % (time.time() - start_time))
     #
     #     return wrapper
+
 
 
 if __name__ == '__main__':

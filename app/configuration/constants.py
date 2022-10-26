@@ -61,7 +61,8 @@ class CiaTransDetailConfig(object):
     BK_TMP_POS_DETAIL_FGL = 'bw_customer_analytics2.bk_prd_d_v_tmp_pos_detail_fgl'
 
     # Prepord version:
-    BASE_ECTM_ITEM_CHANGE_FCT = 'edt_encrypted_etl_working.backfill_base_ctc_loyalty_ectm_transaction_item_change_fct'
+    # BASE_ECTM_ITEM_CHANGE_FCT = 'edt_encrypted_etl_working.backfill_base_ctc_loyalty_ectm_transaction_item_change_fct'
+    BASE_ECTM_ITEM_CHANGE_FCT = 'bw_customer_analytics_preprod.base_ctc_loyalty_ectm_transaction_item_change_fct'
 
     # Prod
     # BASE_ECTM_ITEM_CHANGE_FCT = 'eim_encrypted.base_ctc_loyalty_ectm_transaction_item_change_fct'
