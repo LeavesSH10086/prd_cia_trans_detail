@@ -513,6 +513,10 @@ class BuildTransactionSku:
                                 shortdesc	,
                                 from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                                 from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
+                                case when substring(bonusend, 1, 4) <> '2099'
+                                    then add_months(from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")), 1)
+                                    else from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) 
+                                end as new_bonusend,
                                 fixedpoints , --(BONUS_POINT_FIXED_VALUE_QTY)
                                 pointtype	,
                                 maxperperiod	,
@@ -521,6 +525,10 @@ class BuildTransactionSku:
                                 ruledescription	,
                                 from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
                                 from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                                case when substring(ruleend, 1, 4) <> '2099'
+                                    then add_months(from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")), 1)
+                                    else from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) 
+                                end as new_ruleend,
                                 keycode	,
                                 operator,
                                 keyvalue,
@@ -696,9 +704,9 @@ class BuildTransactionSku:
                                   ],
                                  'left')
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
+                     .filter((sku_df['transaction_date'] <= bonus_ref['new_bonusend']))
                      .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
+                     .filter((sku_df['transaction_date'] <= bonus_ref['new_ruleend']))
                      # .drop(bonus_ref['banner']) # Removed for PTY
                      # .withColumn('net_cost', when(sku_df['netcost'].cast(DoubleType()) >= lit(0),
                      #                              sku_df['netcost'].cast(DoubleType())).otherwise(lit(None))) # type casting in spark, you don't need to care about it
@@ -876,7 +884,7 @@ class BuildTransactionSku:
                                 .join(bonus_sku,  # this is at originating_transnumber X product X bosnus_code level
                                       [bonus_sku['originating_transnumber'] == point_dtl['originating_transnumber'],
                                        bonus_sku['bonuscode'] == point_dtl['bonuscode'],
-                                       bonus_sku['transaction_date'] == point_dtl['transaction_date']],
+                                       substring(bonus_sku['transaction_date'], 1, 16) == substring(point_dtl['transaction_date'], 1, 16)],
                                       'left')
                                 .drop(bonus_sku['originating_transnumber'])
                                 .drop(bonus_sku['bonuscode'])

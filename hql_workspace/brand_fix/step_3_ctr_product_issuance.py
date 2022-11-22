@@ -1,5 +1,6 @@
 """
-spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/brand_fix/step_3_ctr_product_issuance.py O 20220811000000 20 250
+spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/brand_fix/step_3_ctr_product_issuance.py O 20210101000000 20 250
+nohup spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/brand_fix/step_3_ctr_product_issuance.py O 20210101000000 20 250 > /home/yanwy.weiran/backfill_ctr_2.log 2>&1 &
 """
 
 import sys
@@ -145,7 +146,6 @@ class BuildTransactionSku:
         #               mode='overwrite',
         #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_ctr_bonus_reference')
         #  )
-
         #
         ################################################################################################################
         # Write test table End
@@ -234,7 +234,8 @@ class BuildTransactionSku:
         merch_hierarchy_fineline_cd as FINELINE_CD,
         brand_nm as BRAND_NAME,
         sub_brand_nm as SUB_BRAND_NAME,
-        upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
+        upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN,
+        upper(regexp_replace(substr(brand_nm, 1, 20), '[^0-9A-Za-z]+', '')) as BRAND_NAME_CLEANED
         from eim_unencrypted.base_ctr_product_current_dim
         where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP')
         and product_num_source_cd in ('IMS','MDM')
@@ -540,6 +541,10 @@ class BuildTransactionSku:
                         shortdesc	,
                         from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                         from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
+                        case when substring(bonusend, 1, 4) <> '2099'
+                            then add_months(from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")), 1)
+                            else from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) 
+                        end as new_bonusend,
                         fixedpoints , --(BONUS_POINT_FIXED_VALUE_QTY)
                         pointtype	,
                         maxperperiod	,
@@ -548,6 +553,10 @@ class BuildTransactionSku:
                         ruledescription	,
                         from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
                         from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                        case when substring(ruleend, 1, 4) <> '2099'
+                            then add_months(from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")), 1)
+                            else from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) 
+                        end as new_ruleend,
                         keycode	,
                         operator,
                         keyvalue,
@@ -595,6 +604,14 @@ class BuildTransactionSku:
         ##### [20220915 Brand Offers]##################################################
         ctr_brand = (ctr_bonus.join(ctr_brand_offercode, 'bonuscode', 'inner')
                      .withColumn('product_level', lit('BRAND'))
+                     .withColumn('brand_name_c',
+                                 when(
+                                     upper(
+                                         regexp_replace(substring(ctr_bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")).like(
+                                         "HELLYHANSEN%"), lit('HELLYHANSEN'))
+                                 .otherwise(
+                                     upper(regexp_replace(substring(ctr_bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")))
+                                 )
                      )
 
         product = self.ctr_product_dim
@@ -620,7 +637,7 @@ class BuildTransactionSku:
         sbc = sbc.join(product, sbc['keyvalue'] == product['SUBCATEGORY_CD']).select(col_lst)  # product X bonus_code level
         fl = fl.join(product, fl['keyvalue'] == product['FINELINE_CD']).select(col_lst)  # product X bonus_code level
         sku = sku.join(product, sku['keyvalue_int'] == product['product_number']).select(col_lst)  # product X bonus_code level
-        brnd = ctr_brand.join(product, ctr_brand['keyvalue'] == product['BRAND_NAME_CLEAN']).select(col_lst)  # product X bonus_code level
+        brnd = ctr_brand.join(product, ctr_brand['brand_name_c'] == product['BRAND_NAME_CLEANED']).select(col_lst)  # product X bonus_code level
         ##### [20220915 Brand Offers]##################################################
         bonus_reference = (div
                            .unionByName(lob)
@@ -720,9 +737,11 @@ class BuildTransactionSku:
                                   ],
                                  'left')
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
+                     .filter((sku_df['transaction_date'] <= bonus_ref['new_bonusend']))
+                     # .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']) & (substring(sku_df['originating_transnumber'], 13, 10) != '4164803000') ) # 20221027 for online transactions delay situation
                      .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
+                     .filter((sku_df['transaction_date'] <= bonus_ref['new_ruleend']))
+                     # .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']) & (substring(sku_df['originating_transnumber'], 13, 10) != '4164803000') )  # 20221027 for online transactions delay situation
                      # .drop(bonus_ref['banner']) # Removed for PTY
                      # .withColumn('net_cost', when(sku_df['netcost'].cast(DoubleType()) >= lit(0),
                      #                              sku_df['netcost'].cast(DoubleType())).otherwise(lit(None))) # type casting in spark, you don't need to care about it
@@ -912,11 +931,26 @@ class BuildTransactionSku:
                                        'p_trans_monthid',
                                        'transactiontype']
 
+        ################################################################################################################
+        # Write test table Start
+        ################################################################################################################
+        # (point_dtl
+        #  .write
+        #  .saveAsTable('bw_customer_analytics2.ay_test_point_dtl',
+        #               format='orc',
+        #               mode='overwrite',
+        #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_point_dtl')
+        #  )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
+
         lms_product_issuance = (point_dtl  # this is at originating_transnumber X bosnus_code level
                                 .join(bonus_sku,  # this is at originating_transnumber X product X bosnus_code level
                                       [bonus_sku['originating_transnumber'] == point_dtl['originating_transnumber'],
                                        bonus_sku['bonuscode'] == point_dtl['bonuscode'],
-                                       bonus_sku['transaction_date'] == point_dtl['transaction_date']],
+                                       substring(bonus_sku['transaction_date'], 1, 16) == substring(point_dtl['transaction_date'], 1, 16)],
                                       'left')
                                 .drop(bonus_sku['originating_transnumber'])
                                 .drop(bonus_sku['bonuscode'])
@@ -960,6 +994,21 @@ class BuildTransactionSku:
         lms = (self.lms_product_issuance
                .repartition(600, ['originating_transnumber', 'product_number', 'transaction_date'])
                )
+
+        ################################################################################################################
+        # Write test table Start
+        # ################################################################################################################
+        # (lms
+        #  .write
+        #  .saveAsTable('bw_customer_analytics2.ay_test_lms',
+        #               format='orc',
+        #               mode='overwrite',
+        #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_lms')
+        #  )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
 
         lms.cache()
         print('lms:', lms.count())
@@ -1229,27 +1278,29 @@ if __name__ == '__main__':
 
     ####################################################################################################################
     # for Brand offer test:
-    (ctr_product_issuance
-     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write
-     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics_preprod.test_cia_transaction_detail',
-                format='orc',
-                mode='overwrite'
-                # path='hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/test_cia_transaction_detail'
-                  ))
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .saveAsTable('bw_customer_analytics2.ay_test_cia_transaction_detail',
+    #             format='orc',
+    #             mode='overwrite',
+    #             path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_cia_transaction_detail'
+    #             # path='hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/test_cia_transaction_detail'
+    #               ))
 
     ### $ hdfs dfs -rm -r hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/test_cia_transaction_detail
 
     ####################################################################################################################
-
-    # (ctr_product_issuance
-    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .write.mode(mode)
-    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .option("maxRecordsPerFile", 1000000)
-    #  .parquet(tbl_path))
+    tbl_path = 'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail'
+    mode = 'append'
+    (ctr_product_issuance
+     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .write.mode(mode)
+     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .option("maxRecordsPerFile", 1000000)
+     .parquet(tbl_path))
 
     # if load_type == 'O':
     #     # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))

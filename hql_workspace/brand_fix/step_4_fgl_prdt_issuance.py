@@ -306,6 +306,10 @@ class BuildTransactionSku:
                         shortdesc,
                         from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                         from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
+                        case when substring(bonusend, 1, 4) <> '2099'
+                            then add_months(from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")), 1)
+                            else from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) 
+                        end as new_bonusend,
                         fixedpoints, --(BONUS_POINT_FIXED_VALUE_QTY)
                         pointtype,
                         maxperperiod,
@@ -314,6 +318,10 @@ class BuildTransactionSku:
                         ruledescription	,
                         from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
                         from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                        case when substring(ruleend, 1, 4) <> '2099'
+                            then add_months(from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")), 1)
+                            else from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) 
+                        end as new_ruleend,
                         keycode	,
                         operator,
                         regexp_replace(trim(keyvalue), '^0+','') as keyvalue,
@@ -415,7 +423,7 @@ class BuildTransactionSku:
                    "product_tier",
                    'prd_upc', 'upc_type', 'product_number', 'product_level',
                    'DIVISION_CD', 'LOB_CD', 'SUB_LOB_CD', 'CATEGORY_CD',
-                   'SUBCATEGORY_CD', 'FINELINE_CD', 'BRAND_NAME', 'SUB_BRAND_NAME']
+                   'SUBCATEGORY_CD', 'FINELINE_CD', 'BRAND_NAME', 'SUB_BRAND_NAME', 'new_bonusend', 'new_ruleend']
 
         div = (div.join(product, [div['keyvalue'] == product['DIVISION_CD'],
                                   div['b'] == product['b']])
@@ -984,9 +992,11 @@ class BuildTransactionSku:
                                  [sku_df['sku_trim'] == bonus_ref['prd_upc'],
                                   sku_df['banner'] == bonus_ref['banner']])
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
+                     .filter((sku_df['transaction_date'] <= bonus_ref['new_bonusend']))
+                     # .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
                      .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
+                     # .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
+                     .filter((sku_df['transaction_date'] <= bonus_ref['new_ruleend']))
                      .drop(bonus_ref['banner'])
                      # .withColumn('net_cost', when(sku_df['netcost'].cast(DoubleType()) >= lit(0),
                      #                              sku_df['netcost'].cast(DoubleType())).otherwise(lit(None)))
@@ -1117,7 +1127,8 @@ class BuildTransactionSku:
             point_dtl.join(bonus_sku,  # joined result set of lms_transaction_detail and bonus_reference
                            [bonus_sku['originating_transnumber'] == point_dtl['originating_transnumber'],
                             bonus_sku['bonuscode'] == point_dtl['bonuscode'],
-                            bonus_sku['transaction_date'] == point_dtl['transaction_date']],
+                            # bonus_sku['transaction_date'] == point_dtl['transaction_date']],
+                            substring(bonus_sku['transaction_date'], 1, 16) == substring(point_dtl['transaction_date'], 1, 16)],
                            'left')
                 .drop(bonus_sku['cardnumber'])
                 .drop(bonus_sku['originating_transnumber'])
@@ -1626,13 +1637,13 @@ if __name__ == '__main__':
     ################################################################################################################
     # Write test table Start
     ################################################################################################################
-    # (product_issuance
-    #  .write
-    #  .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_fgl',
-    #               format='orc',
-    #               mode='overwrite',
-    #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
-    #  )
+    (product_issuance
+     .write
+     .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_fgl',
+                  format='orc',
+                  mode='overwrite',
+                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
+     )
 
     # Checked & founded ...
 
@@ -1640,31 +1651,31 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
-
-    if load_type == 'O':
-        suffix = ''
-        mode = 'append'
-    elif load_type == 'I':
-        suffix = '_backfill_other_20141028_20171130'
-        mode = 'overwrite'
-    elif load_type == 'D':
-        suffix = '_backfill_other_20171201_20181231'
-        mode = 'overwrite'
-
-    (product_issuance
-     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write.mode(mode)
-     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .option("maxRecordsPerFile", 1000000)
-     # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
-     #          .format(tblname=tblname.lower())))
-     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-              .format(tblname=tblname.lower(), suf=suffix)))
-
-    print('IT GETS HERE')
-
-    hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
-
-    sc.stop()
+    # dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+    #
+    # if load_type == 'O':
+    #     suffix = ''
+    #     mode = 'append'
+    # elif load_type == 'I':
+    #     suffix = '_backfill_other_20141028_20171130'
+    #     mode = 'overwrite'
+    # elif load_type == 'D':
+    #     suffix = '_backfill_other_20171201_20181231'
+    #     mode = 'overwrite'
+    #
+    # (product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write.mode(mode)
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
+    #  #          .format(tblname=tblname.lower())))
+    #  .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
+    #           .format(tblname=tblname.lower(), suf=suffix)))
+    #
+    # print('IT GETS HERE')
+    #
+    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    #
+    # sc.stop()
 
