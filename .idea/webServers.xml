@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="WebServers">
+    <option name="servers">
+      <webServer id="52012d9b-d519-4165-bc76-865f089eebdc" name="edge_node" url="http://p9cpwpds6e1.corp.ad.ctc">
+        <fileTransfer rootFolder="/home/" accessType="SFTP" host="p9cpwpds6e1.corp.ad.ctc" port="22" sshConfigId="0d6a25b5-23ae-4876-8e36-cf9dcfa9911c" sshConfig="kanika.deepakparikh@p9cpwpds6e1.corp.ad.ctc:22 password">
+          <advancedOptions>
+            <advancedOptions dataProtectionLevel="Private" keepAliveTimeout="0" passiveMode="true" shareSSLContext="true" />
+          </advancedOptions>
+        </fileTransfer>
+      </webServer>
+    </option>
+  </component>
+</project>
