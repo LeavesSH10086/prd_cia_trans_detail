@@ -24,7 +24,9 @@ from (select *,
       from fgl_dynamics_encrypted_raw.retailtransactioninfocodetrans
         where partition_batch_ts >= ${BATCH_START_TS}
         -- and type = 2
-        and lower(infocodeid) = 'ly' and lower(dataareaid) = 'fgls' )  a
+        and lower(infocodeid) = 'ly' and lower(dataareaid) = 'fgls'
+        --- added this line as solution to fix duplicate issue from 'retailtransactioninfocodetrans' table
+        and substring(retailtransactioninfocodetrans.businessdate, 1, 10) == substring(transdate,1,10))  a
 right  join
      (select *,ROW_NUMBER() OVER (PARTITION BY barcode, itemid, store, transactionid, terminalid, transdate, transtime ORDER BY partition_batch_ts desc) as rn
                    from fgl_dynamics_encrypted_raw.retailtransactionsalestrans )b
@@ -35,8 +37,11 @@ on a.transactionid = b.transactionid
     and a.terminal = b.terminalid
     and a.channel = b.channel
 where b.partition_batch_ts >= ${BATCH_START_TS}
-      and ((a.rownumber = 1) or (a.rownumber is null))
-      and ((b.rn = 1) or (b.rn  is null))
+
+-- removed these lines : b.rn=1 doesn't allow the second scanned item to show up in the join table.
+-- and ((a.rownumber = 1) or (a.rownumber is null))
+-- and ((b.rn = 1) or (b.rn  is null))
+
 group by b.transactionid,
        b.barcode,
        b.itemid,
