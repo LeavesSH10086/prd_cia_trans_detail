@@ -22,3 +22,5 @@
 '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202210',
 '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202211',
 '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202212'
+
+

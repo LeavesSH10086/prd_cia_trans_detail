@@ -159,8 +159,9 @@ class BuildTransactionSku:
                          col('ecomm_flag').cast(StringType()),
                          col('quantity').cast(DoubleType()),
                          col('sales').cast(DoubleType()),
-                         regexp_replace(substring(col('transaction_date'), 12, 8), ':', '').cast(IntegerType())
-                             .alias('transaction_time'),
+                         # regexp_replace(substring(col('transaction_date'), 12, 8), ':', '').cast(IntegerType())
+                         #     .alias('transaction_time'),
+                         col('transaction_time').cast(IntegerType()),
                          col('transaction_date').cast(DateType()),
                          col('weight').cast(DoubleType()),
                          col('store_name').cast(StringType()),
@@ -186,7 +187,7 @@ class BuildTransactionSku:
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType()),
-                         col('costar_invoice_num').cast(StringType())
+                         col('costar_invoice_num')
                          ]
 
         print('last_batch_dt:', self.last_batch_dt)
@@ -257,163 +258,59 @@ class BuildTransactionSku:
                 start_ts = 20171218000000
                 end_ts = 20190130000000
 
-            ctr_pos_detail = (hc.sql("""
-                    --select 'CTR' as banner,
-                    select case when cast(trim(a.store_num) as int) in {list} then 'PTY' else 'CTR' end as banner,
-                        substr(a.lms_transaction_id, 23, 28) as lms_id, 
-                        a.loyalty_card_num,
-                        b.upc, 
-                        a.store_num, 
-                        a.cashier_num,
-                        a.cashier_register_seq_num,
-                        substr(a.transaction_date, 2,6) as transdate_str,
-                        --length(cast(substr(a.cashier_num,3,6) as int)) as op_num_len, 
-                         length(cast(cast(substr(a.cashier_num,3,6) as int) as string)) as op_num_len,
-                        rpad(cast(cast(substr(a.cashier_num,3,6) as int) as string),10,'0') as operatorid,  
-                        cast(b.product_num as bigint) as product_number,
-                        cast(sum(b.transaction_unit_price_amt * b.qty) / sum(b.qty)  as double) as transaction_unit_price_amt,
-                        cast(sum(b.price * b.qty) / sum(qty) as double) as price,
-                        cast(sum(b.cost * b.qty) / sum(qty) as double) as cost,
-                        b.deal_num,
-                        b.deal_year,
-                        b.ecomm_order_id,
-                        b.order_cancel_ind,
-                        trim(b.costar_invoice_num) as costar_invoice_num,
-                        case when cast(trim(ecomm_order_id) as bigint) > 0 then 'Y' else 'N' end as ecomm_flag,
-                        sum(b.qty) as quantity,
-                        sum(cast(b.transaction_unit_price_amt*b.qty as double)) as sales
-                    from (
-                        select
-                            transmit_date,
-                            transmit_time,
-                            store_num,
-                            record_type,
-                            posting_date,
-                            posting_version,
-                            transaction_date,
-                            transaction_time,
-                            cashier_register_seq_num,
-                            cashier_num,
-                            federal_tax,
-                            province_tax,
-                            total_tender_records,
-                            total_detail_records,
-                            total_transaction_amt,
-                            store_labour_amt,
-                            shop_labour_amt,
-                            coupons_issued,
-                            coupons_recvd,
-                            lms_transaction_id,
-                            loyalty_card_num,
-                            entry_method,
-                            offline_ind,
-                            base_points_earned,
-                            bonus_points_earned,
-                            credit_points_earned,
-                            manual_points_adj_issued,
-                            manual_points_adj_issued_ind,
-                            reprocess_flag,
-                            batch_ts,
-                            partition_batch_ts,
-                            row_number() over (partition by a.lms_transaction_id,
-                                a.loyalty_card_num,
-                                a.store_num,
-                                a.cashier_num,
-                                a.cashier_register_seq_num,
-                                a.transaction_date,
-                                a.transaction_time order by a.partition_batch_ts desc) as rn
-                            from ctr_equity_encrypted_raw.ctr_sales_header_record a 
-                            where 
-                                 a.partition_batch_ts between {start_ts} and {end_ts}
-                            and 
-                                trim(a.record_type) = 'H'
-                            group by 
-                            transmit_date,
-                            transmit_time,
-                            store_num,
-                            record_type,
-                            posting_date,
-                            posting_version,
-                            transaction_date,
-                            transaction_time,
-                            cashier_register_seq_num,
-                            cashier_num,
-                            federal_tax,
-                            province_tax,
-                            total_tender_records,
-                            total_detail_records,
-                            total_transaction_amt,
-                            store_labour_amt,
-                            shop_labour_amt,
-                            coupons_issued,
-                            coupons_recvd,
-                            lms_transaction_id,
-                            loyalty_card_num,
-                            entry_method,
-                            offline_ind,
-                            base_points_earned,
-                            bonus_points_earned,
-                            credit_points_earned,
-                            manual_points_adj_issued,
-                            manual_points_adj_issued_ind,
-                            reprocess_flag,
-                            batch_ts,
-                            partition_batch_ts  
-                    )a 
-                    inner join ctr_equity_encrypted_raw.ctr_sales_detail_record b
-                        on a.transaction_date = b.transaction_date
-        					and a.store_num = b.store_num
-        					and a.transaction_date = b.transaction_date
-        					and a.transaction_time = b.transaction_time
-        					and a.cashier_num = b.cashier_num
-        					and a.cashier_register_seq_num = b.cashier_register_seq_num
-        					and a.transmit_time = b.transmit_time
-        					and a.transmit_date = b.transmit_date
-                    Where a.partition_batch_ts between {start_ts} and {end_ts}
-                        and b.partition_batch_ts between {start_ts} and {end_ts}
-                        and trim(a.record_type) = 'H'
-                        and trim(b.record_type) = 'D'
-                        and transaction_unit_price_amt !=0 
-                        and a.rn = 1
-                        --and b.order_cancel_ind is Null
-                    group by  
-                        a.transaction_date,
-                        a.store_num, 
-                        a.cashier_num,
-                        a.cashier_register_seq_num,
-                        a.lms_transaction_id, 
-                        a.loyalty_card_num,
-                        a.cashier_num,
-                        b.upc, 
-                        b.product_num,
-                        trim(b.costar_invoice_num),
-                        --b.transaction_unit_price_amt,
-                        --b.price,
-                        --b.cost,
-                        b.deal_num,
-                        b.deal_year,
-                        b.ecomm_order_id,
-                        b.order_cancel_ind 
-                     """
-                                     .format(start_ts=start_ts, end_ts=end_ts, list=self.party_city_store))
-                              .withColumn('lms_transaction_id',
-                                          when((col('lms_id') == lit('0' * 28)),
-                                               concat(lpad(col('store_num'), 5, '0'),  # 5
-                                                      col('transdate_str'),  # 6
-                                                      col('op_num_len'),  # 1
-                                                      col('operatorid'),  # 10
-                                                      substring(col('cashier_num'), 1, 2),  # 2
-                                                      col('cashier_register_seq_num'),  # 4
-                                                      lit('CTRPOS'))  # just for distinguishing non loyalty transactions
-                                               )
-                                          .otherwise(col('lms_id')))
-                              .withColumn('transaction_date', to_date(to_timestamp(col("transdate_str"), "yyMMdd")))
-                              .filter(col('transaction_date') >= to_date(lit(self.last_batch_dt)))
-                              .filter(col('transaction_date') <= to_date(lit(self.new_batch_dt)))
-                              # .withColumn('p_banner', lit('CTR'))
-                              .withColumn('p_banner', col('banner'))
-                              .withColumn('p_trans_monthid', concat(lit('20'), col("transdate_str").substr(1, 4)))
-                              .drop('transdate_str'))
+            ctr_pos_detail = (
+                hc.sql(""" 
+                select 
+                case when cast(trim(store_num) as int) in {list} then 'PTY' else 'CTR' end as banner,
+                lms_id,
+                loyalty_card_num,
+                upc,
+                store_num,
+                cashier_num,
+                cashier_register_seq_num,
+                transdate_str,
+                op_num_len,
+                operatorid,
+                product_number,
+                transaction_unit_price_amt,
+                price,
+                cost,
+                deal_num,
+                deal_year,
+                ecomm_order_id,
+                order_cancel_ind,
+                costar_invoice_num,
+                ecomm_flag,
+                quantity,
+                sales,
+                check_flag,
+                transaction_date,
+                transaction_time,
+                transmit_time,
+                transmit_date,
+                check_array,
+                exchange_flag,
+                exchange_sales
+                from bw_customer_analytics2.prd_ctr_pos_detail
+                """.format(list=self.party_city_store))
+                    .withColumn('lms_transaction_id',
+                                when((col('lms_id') == lit('0' * 28)),
+                                     concat(lpad(col('store_num'), 5, '0'),  # 5
+                                            col('transdate_str'),  # 6
+                                            col('op_num_len'),  # 1
+                                            col('operatorid'),  # 10
+                                            substring(col('cashier_num'), 1, 2),  # 2
+                                            col('cashier_register_seq_num'),  # 4
+                                            lit('CTRPOS'))  # just for distinguishing non loyalty transactions
+                                     )
+                                .otherwise(col('lms_id')))
+                    .withColumn('transaction_date', to_date(to_timestamp(col("transdate_str"), "yyMMdd")))
+                    .filter(col('transaction_date') >= to_date(lit(self.last_batch_dt)))
+                    .filter(col('transaction_date') <= to_date(lit(self.new_batch_dt)))
+                    # .withColumn('p_banner', lit('CTR'))
+                    .withColumn('p_banner', col('banner'))
+                    .withColumn('p_trans_monthid', concat(lit('20'), col("transdate_str").substr(1, 4)))
+                    .drop('transdate_str'))
 
         else:
             ctr_pos_detail = (hc.sql("""
@@ -672,7 +569,7 @@ class BuildTransactionSku:
                   .filter(col('transnumber').substr(1, 2) == '00')
                   .filter(col('netcost') > lit(0))
                   .withColumn("transaction_date", first('orig_transdate').over(w))
-                  .withColumn('banner_j', lit('CTR_PTY')) # Removed for PTY
+                  .withColumn('banner_j', lit('CTR_PTY'))  # Removed for PTY
                   .select('sku_int', 'cardnumber', 'originating_transnumber', 'transnumber',
                           'product_status', 'transaction_date', 'banner_j')
                   .distinct()
@@ -690,7 +587,7 @@ class BuildTransactionSku:
         bonus_ref = (self.bonus_reference
                      .drop('p_banner')
                      .withColumn('banner_join', when(col('banner') == 'CTR', 'CTR_PTY')
-                                 .when(col('banner') == 'PTY', 'CTR_PTY').otherwise(col('banner') ))
+                                 .when(col('banner') == 'PTY', 'CTR_PTY').otherwise(col('banner')))
 
                      )
 
@@ -700,7 +597,7 @@ class BuildTransactionSku:
 
         bonus_sku = (sku_df.join(bonus_ref,  # join lms_transaction_detail with bonus_refrence
                                  [sku_df['sku_int'] == bonus_ref['product_number'],
-                                  sku_df['banner_j'] == bonus_ref['banner_join'] # Removed for PTY
+                                  sku_df['banner_j'] == bonus_ref['banner_join']  # Removed for PTY
                                   ],
                                  'left')
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
@@ -850,7 +747,7 @@ class BuildTransactionSku:
                                             order by banner, cardnumber, pointdate 
                                             ) as c
                                             ) as d
-                                            
+
                                         group by  cardnumber,
                                             originating_transnumber, 
                                             bonuscode
@@ -884,7 +781,8 @@ class BuildTransactionSku:
                                 .join(bonus_sku,  # this is at originating_transnumber X product X bosnus_code level
                                       [bonus_sku['originating_transnumber'] == point_dtl['originating_transnumber'],
                                        bonus_sku['bonuscode'] == point_dtl['bonuscode'],
-                                       substring(bonus_sku['transaction_date'], 1, 16) == substring(point_dtl['transaction_date'], 1, 16)],
+                                       substring(bonus_sku['transaction_date'], 1, 16) == substring(
+                                           point_dtl['transaction_date'], 1, 16)],
                                       'left')
                                 .drop(bonus_sku['originating_transnumber'])
                                 .drop(bonus_sku['bonuscode'])
@@ -966,16 +864,31 @@ class BuildTransactionSku:
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
-        ctr = (self.ctr_pos_detail
-               .withColumn('total_sales',
-                           when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
-                                round(sum(col('sales')).over(w), 2))
-                           .otherwise(lit(0)))
-               .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
-                           .otherwise(round((col('sales') / col('total_sales')), 6))
-                           )
-               .drop('total_sales')
-               )
+        ctr_purchase = (self.ctr_pos_detail
+                        .filter(col('exchange_flag') == False)
+                        .withColumn('total_sales',
+                                    when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
+                                         round(sum(col('sales')).over(w), 2))
+                                    .otherwise(lit(0)))
+                        .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+                                    .otherwise(round((col('sales') / col('total_sales')), 6))
+                                    )
+                        .drop('total_sales')
+                        )
+
+        ctr_exchange = (self.ctr_pos_detail
+                        .filter(col('exchange_flag') == True)
+                        .withColumn('total_sales',
+                                    when((abs(round(sum(col('exchange_sales')).over(w), 2)) > lit(0.01)),
+                                         round(sum(col('exchange_sales')).over(w), 2))
+                                    .otherwise(lit(0)))
+                        .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+                                    .otherwise(round((col('exchange_sales') / col('total_sales')), 6))
+                                    )
+                        .drop('total_sales')
+                        )
+
+        ctr = ctr_purchase.unionByName(ctr_exchange)
 
         ctr_cols = ctr.columns + ['store_name', 'store_province', 'store_city',
                                   'store_status', 'store_postal_code', 'store_fsa']
@@ -998,51 +911,52 @@ class BuildTransactionSku:
                )  # ctr pos detail joined with store dim joined with product dim
 
         ctr.cache()
-        print('ctr:', ctr.count())  # 1,449,390,778
+        # print('ctr:', ctr.count())  # 1,449,390,778
 
         ctr_product_issuance = (ctr.join(lms_product,
                                          [ctr['lms_transaction_id'] == lms_product['originating_transnumber'],
                                           ctr['product_number'] == lms_product['product_number'],
                                           ctr['transaction_date'] == lms_product['transaction_date'],
-                                          ctr['loyalty_card_num'] == lms_product['cardnumber']], ### Fix duplicate cards
+                                          ctr['loyalty_card_num'] == lms_product['cardnumber']],
+                                         ### Fix duplicate cards
                                          'inner')
-                                .drop(lms_product['product_number'])
-                                .drop(lms_product['transaction_date'])
-                                .withColumn('product_bonuscode_detail_updated',
-                                            create_map(lit('bonuscode'),
-                                                       lms_product['product_bonuscode_detail_exploded'].getItem(
-                                                           'bonuscode'),
-                                                       lit('loyaltycurrency_earned'),
-                                                       # point issuance of the product for the bonus_code
-                                                       round(
-                                                           (lms_product['product_bonuscode_detail_exploded'].getItem(
-                                                               'loyaltycurrency_earned')
-                                                            *
-                                                            (ctr['sales'] / lms_product[
-                                                                'product_bonuscode_detail_exploded'].getItem(
-                                                                'earnedonvalue'))
-                                                            # earnedonvalue is the total sales amount in the basket that's contributing the issuance of the bonus code (source : lms_point_detail)
-                                                            ), 4).cast(StringType()),
-                                                       lit('description'),
-                                                       lms_product['product_bonuscode_detail_exploded'].getItem(
-                                                           'description')
-                                                       )
-                                            )
-                                .select(ctr['lms_transaction_id'].alias('lms_transaction_id1'),
-                                        ctr['product_number'].alias('product_number1'),
-                                        ctr['transaction_date'].alias('transaction_date1'),
-                                        lms_product['cardnumber'].alias('cardnumber1'),
-                                        col('product_bonuscode_detail_updated'))
-                                .groupBy('lms_transaction_id1',
-                                         'product_number1',
-                                         'transaction_date1',
-                                         'cardnumber1')
-                                .agg(
+            .drop(lms_product['product_number'])
+            .drop(lms_product['transaction_date'])
+            .withColumn('product_bonuscode_detail_updated',
+                        create_map(lit('bonuscode'),
+                                   lms_product['product_bonuscode_detail_exploded'].getItem(
+                                       'bonuscode'),
+                                   lit('loyaltycurrency_earned'),
+                                   # point issuance of the product for the bonus_code
+                                   round(
+                                       (lms_product['product_bonuscode_detail_exploded'].getItem(
+                                           'loyaltycurrency_earned')
+                                        *
+                                        (ctr['sales'] / lms_product[
+                                            'product_bonuscode_detail_exploded'].getItem(
+                                            'earnedonvalue'))
+                                        # earnedonvalue is the total sales amount in the basket that's contributing the issuance of the bonus code (source : lms_point_detail)
+                                        ), 4).cast(StringType()),
+                                   lit('description'),
+                                   lms_product['product_bonuscode_detail_exploded'].getItem(
+                                       'description')
+                                   )
+                        )
+            .select(ctr['lms_transaction_id'].alias('lms_transaction_id1'),
+                    ctr['product_number'].alias('product_number1'),
+                    ctr['transaction_date'].alias('transaction_date1'),
+                    lms_product['cardnumber'].alias('cardnumber1'),
+                    col('product_bonuscode_detail_updated'))
+            .groupBy('lms_transaction_id1',
+                     'product_number1',
+                     'transaction_date1',
+                     'cardnumber1')
+            .agg(
             collect_list(col('product_bonuscode_detail_updated')).alias('product_bonuscode_detail'),
             sum(col('product_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
                 'product_loyaltycurrency_earned')
-            )
-                                )
+        )
+        )
 
         # ctr_product_issuance.cache()
         # print('ctr_product_issuance:', ctr_product_issuance.count())

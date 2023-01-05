@@ -140,6 +140,21 @@ class BuildTransactionSku:
         self.ctr_product_dim = self.ctr_product_dim()
         self.bonus_reference = self.lms_bonus_reference()
         self.lms_product_issuance = self.lms_product_issuance()
+        ################################################################################################################
+        # Write test table Start
+        ################################################################################################################
+        (self.lms_product_issuance
+         .write
+         .saveAsTable('bw_customer_analytics2.ay_test_lms_product_issuance',
+                      format='orc',
+                      mode='overwrite',
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_lms_product_issuance')
+         )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
+
         self.ctr_pos_detail = self.ctr_pos_detail()
         self.col_list = [col('banner').cast(StringType()),
                          col('store_num').cast(StringType()),
@@ -792,6 +807,7 @@ class BuildTransactionSku:
                                 .drop(point_dtl['transaction_date'])
                                 .drop(bonus_sku['transaction_date'])
                                 .drop(bonus_sku['cardnumber'])
+                                .drop(bonus_sku['originating_transnumber'])
                                 .withColumn('transaction_date', to_date(col('transaction_datetime')))
                                 # .withColumn('p_banner', point_dtl['banner'])
                                 .withColumn('earnedonvalue',
@@ -1102,10 +1118,10 @@ if __name__ == '__main__':
      .write
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics2.ay_test_cia_transaction_detail_issuance_fix_add_labour_2022',
+     .saveAsTable('bw_customer_analytics2.ay_test_cia_transaction_detail_issuance_fix_add_labour_2022_12',
                 format='orc',
                 mode='overwrite',
-                path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_cia_transaction_detail_issuance_fix_add_labour_2022'
+                path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_cia_transaction_detail_issuance_fix_add_labour_2022_12'
                 # path='hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/test_cia_transaction_detail'
                   ))
 
