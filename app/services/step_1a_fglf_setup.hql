@@ -1,4 +1,3 @@
-
 drop table ${BW}.prd_d_tmp_fglf_pos_detail;
 
 create table ${BW}.prd_d_tmp_fglf_pos_detail as
@@ -25,6 +24,7 @@ from (select *,
         where partition_batch_ts >= ${BATCH_START_TS}
         -- and type = 2
         and lower(infocodeid) = 'ly' and lower(dataareaid) = 'fgls'
+
         --- added this line as solution to fix duplicate issue from 'retailtransactioninfocodetrans' table
         and substring(retailtransactioninfocodetrans.businessdate, 1, 10) == substring(transdate,1,10))  a
 right  join
