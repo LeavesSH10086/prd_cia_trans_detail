@@ -75,7 +75,7 @@ class BuildTransactionSku:
                          col('ecomm_flag').cast(StringType()),
                          col('quantity').cast(DoubleType()),
                          col('sales').cast(DoubleType()),
-                         col('transaction_time').cast(StringType()),
+                         col('transaction_time').cast(IntegerType()),
                          # regexp_replace(substring(col('transaction_date'), 12, 8), ':', '').cast(IntegerType())
                          #     .alias('transaction_time'),
                          col('transaction_date').cast(DateType()),
