@@ -75,8 +75,9 @@ class BuildTransactionSku:
                          col('ecomm_flag').cast(StringType()),
                          col('quantity').cast(DoubleType()),
                          col('sales').cast(DoubleType()),
-                         regexp_replace(substring(col('transaction_date'), 12, 8), ':', '').cast(IntegerType())
-                             .alias('transaction_time'),
+                         col('transaction_time').cast(IntegerType()),
+                         # regexp_replace(substring(col('transaction_date'), 12, 8), ':', '').cast(IntegerType())
+                         #     .alias('transaction_time'),
                          col('transaction_date').cast(DateType()),
                          col('weight').cast(DoubleType()),
                          col('store_name').cast(StringType()),
@@ -291,14 +292,26 @@ class BuildTransactionSku:
         Use filter: banner_cd not in ('ATM','SPC') to exclude store number: 484/270 for ATM/SPC
         :return: a dataframe which contains the most current ctr store info
         """
+
+        # updated the store query to manually add 831 store with banner_cd HOC
         store = (hc.sql("""
                 select distinct store_num, store_name, state_province as store_province, city as store_city,
-                        store_status, postal_code as store_postal_code, FSA as store_fsa, banner_cd as banner,
-                        ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
-                         as rownumber
+                    store_status, postal_code as store_postal_code, FSA as store_fsa, banner_cd as banner,
+                    ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
+                    as rownumber
                 from {tbl}
                 where sbu_cd in ('FGL')
                 and banner_cd not in ('SPC', 'ATM', 'MRK', 'PHL') 
+                UNION ALL
+                select distinct 
+                store_num, store_name, state_province as store_province, city as store_city,
+                store_status, postal_code as store_postal_code, FSA as store_fsa, 'HOC' as banner,
+                ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
+                as rownumber
+                from {tbl}
+                where sbu_cd in ('FGL')
+                and banner_cd not in ('SPC', 'ATM', 'MRK', 'PHL') 
+                and store_num = '831'
                 """
                         .format(tbl=constants.STORE_LOOKUP))
                  .filter(col('rownumber') == lit(1)))
@@ -485,7 +498,7 @@ class BuildTransactionSku:
                                           to_timestamp(split(col("pointdate_array")[0], '\.').getItem(0),
                                                        "yyyy-MM-ddHH:mm:ss"))
                                  )
-                     .withColumn('transaction_date', min('transaction_date1').over(w))
+                     .withColumn('transaction_date', max('transaction_date1').over(w)) #changed from min to max to join correctly.
                      .withColumn("transactiontype", col('transactiontype_array')[0])
                      )
 
@@ -496,7 +509,8 @@ class BuildTransactionSku:
                                     'transaction_datetime',
                                     'p_trans_monthid',
                                     'transactiontype',
-                                    'bonuscode']
+                                    'bonuscode', 'trans_time'] #added trans_time to restore the transaction time
+
 
         lms_product_issuance = (
             point_dtl.join(sku_df,  # joined result set of lms_transaction_detail and bonus_reference
@@ -513,7 +527,7 @@ class BuildTransactionSku:
                         .otherwise(sku_df['transaction_date']))
             .drop(point_dtl['transaction_date'])
             .drop(sku_df['transaction_date'])
-            .drop(sku_df['cardnumber'])
+            # .drop(sku_df['cardnumber']) duplicated line
             .withColumn('transaction_date', to_date(col('transaction_datetime')))
             # .withColumn('p_banner', point_dtl['banner'])
             .withColumn('earnedonvalue',
@@ -528,6 +542,7 @@ class BuildTransactionSku:
             # .withColumnRenamed('barcode1', 'barcode')
             .withColumn("p_trans_monthid",
                         (regexp_replace(col("transaction_datetime"), '\-', '').substr(1, 6)))
+            .withColumn("trans_time", (regexp_replace(col("transaction_datetime"), ':', '').substr(12, 19))) #added to retain the transaction time
             .select(col_lst)
             )
 
@@ -564,13 +579,13 @@ class BuildTransactionSku:
                                             lit('earnedonvalue'), col('earnedonvalue'),
                                             lit('description'), lit(None).cast(StringType()))  # col('description'))
                                  )
-                     .select('originating_transnumber', 'cardnumber', 'barcode', 'transaction_date',
-                             'transactiontype', 'other_bonuscode_detail_exploded')
+                     .select('originating_transnumber', 'cardnumber', 'barcode', 'transaction_date', 'trans_time'
+                             'transactiontype', 'other_bonuscode_detail_exploded') #added trans_time variable
                      )
 
         # lms_other.filter(col('originating_transnumber') == lit('SPC4370010120190309000005682')).show(10, False)
 
-        w = Window.partitionBy('lms_transaction_id', 'dt')
+        w = Window.partitionBy('lms_transaction_id', 'dt', 'banner') #added partition by banner
 
         fglf = (self.fglf_pos_detail()
                 .withColumn('dt', to_date(col('transaction_date')))
@@ -671,7 +686,7 @@ class BuildTransactionSku:
         #             )
 
         col_other = pos.columns + ['cardnumber', 'other_bonuscode_detail_updated', 'product_bonuscode_detail_updated',
-                                   'transactiontype']
+                                   'transactiontype', 'trans_time']
         col_other1 = pos.columns + ['cardnumber', 'transactiontype']
 
         other_issuance = (pos.join(lms_other,

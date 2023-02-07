@@ -72,7 +72,7 @@ class CiaTransDetailConfig(object):
     # TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'
 
     # step_4a_fglf_product_issuance.py
-    FGLF_PRODUCT_ITEM_FCT = 'bw_customer_analytics2.prd_v_fglf_item_current_item_fct'
+    FGLF_PRODUCT_ITEM_FCT = 'bw_customer_analytics2.prd_v_fglf_item_current_item_fct_v2'
     # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
     TMP_POS_DETAIL_FGLF = 'bw_customer_analytics2.prd_d_tmp_fglf_pos_detail'
 
@@ -87,7 +87,7 @@ class CiaTransDetailConfig(object):
     
     #####################################################################################
     #####################################################################################
-    FGLF_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_fglf_product_current_dim'
+    FGLF_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_fglf_product_current_dim_v2'
     CARD_MAPPING = ' bw_customer_analytics2.loyalty_card_survivor_mapping'
     v_LOYALTY_ACCOUNT_DIM = ' bw_customer_analytics2.v_loyalty_account_dim'
     #####################################################################################
