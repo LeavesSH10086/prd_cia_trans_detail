@@ -579,7 +579,7 @@ class BuildTransactionSku:
                                             lit('earnedonvalue'), col('earnedonvalue'),
                                             lit('description'), lit(None).cast(StringType()))  # col('description'))
                                  )
-                     .select('originating_transnumber', 'cardnumber', 'barcode', 'transaction_date', 'trans_time'
+                     .select('originating_transnumber', 'cardnumber', 'barcode', 'transaction_date', 'trans_time',
                              'transactiontype', 'other_bonuscode_detail_exploded') #added trans_time variable
                      )
 
