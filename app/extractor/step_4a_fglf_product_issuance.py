@@ -644,6 +644,7 @@ class BuildTransactionSku:
                .withColumn('deal_year', lit(None).cast(StringType()))
                .select(*col_list)
                .withColumn('dummy_upc_prd_num', lit('9999999'))
+               .withColumn('transaction_time', lit('0'))  # added transaction time column to join pos and lmsother
                .repartition(600, ['lms_transaction_id', 'barcode'])
                )
 
@@ -694,6 +695,9 @@ class BuildTransactionSku:
                                     pos['barcode'] == lms_other['barcode']],
                                    # pos['transaction_date'] == lms_other['transaction_date']],
                                    'left')
+                          .withColumn('transaction_time',
+                                      when(lms_other['trans_time'].isNotNull(), lms_other['trans_time'])
+                                      .otherwise(lit(None).cast(StringType())))  # added trans time logic
                           .drop(lms_other['transaction_date'])
                           .withColumn('other_bonuscode_detail_updated',
                                       create_map(lit('bonuscode'),
