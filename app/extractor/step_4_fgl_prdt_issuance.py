@@ -1418,7 +1418,7 @@ class BuildTransactionSku:
             print('+++++ Trigger CSS Only')
             print('+++++ Trigger CSS date range: ' + self.last_batch_dt + '-- ' + self.new_batch_dt)
 
-            fgl_purchase = (self.css_fgl_pos_detail(self.css_start_dt)
+            fgl_purchase = (self.css_fgl_pos_detail(self.last_batch_dt)
                             .filter(col('exchange_flag') == False)
                             .withColumn('dt', to_date(col('transaction_date')))
                             .withColumn('total_sales',
@@ -1431,7 +1431,7 @@ class BuildTransactionSku:
                             .drop('total_sales')
                             )
 
-            fgl_exchange = (self.css_fgl_pos_detail(self.css_start_dt)
+            fgl_exchange = (self.css_fgl_pos_detail(self.last_batch_dt)
                             .filter(col('exchange_flag') == True)
                             .withColumn('dt', to_date(col('transaction_date')))
                             .withColumn('total_sales',
