@@ -2,7 +2,10 @@
 -- Test:
 --  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_1_fgl_css_demo.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2022-04-28'
 ----------------------------------------------------------------------------------
-
+----------------------------------------------------------------------------------
+-- Test issuance:
+--  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1_fgl_css_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2023-02-24'
+----------------------------------------------------------------------------------
 
 
 drop table if exists ${BW}.prd_css_pos_detail_tmp;
@@ -384,7 +387,7 @@ on  agg_item.transaction_id = ecom_org.transaction_id
 drop view if exists ${BW}.prd_css_tmp_pos_detail_fgl;
 
 create view ${BW}.prd_css_tmp_pos_detail_fgl as
-
+with main_t as (
 select
 main.retail_store_number as store_num,
 main.transaction_id,
@@ -421,9 +424,91 @@ main.properties_data,
 main.item_usage_code,
 main.is_merchandised,
 main.item_non_merchandise_code,
-main.transaction_date
+main.transaction_date,
+CASE
+    WHEN main.sales < 0  THEN 'N'
+    WHEN main.sales > 0  THEN 'P'
+    WHEN main.sales = 0  THEN 'Z'
+    ELSE 'U' END AS check_flag
 from
-    ${BW}.prd_css_pos_detail_tmp as main;
+    ${BW}.prd_css_pos_detail_tmp as main
+    ),
+
+stg_t as (
+select
+store_num,
+transaction_id,
+transaction_no,
+original_transaction_id,
+ecomm_order_id,
+ecomm_store_flag,
+order_timestamp,
+consignment_code,
+begin_timestamp,
+register_num,
+cashier_no,
+check_type,
+pos_str,
+transaction_type_code,
+fulfillment_system_code,
+retail_txn_line_item_type_code,
+item_number,
+upc_number,
+actual_entry_price,
+regular_unit_price,
+quantity,
+cost,
+discount_amount,
+sales,
+card_number,
+properties_data,
+item_usage_code,
+is_merchandised,
+item_non_merchandise_code,
+transaction_date,
+check_flag,
+collect_set(check_flag) over (partition by transaction_id, transaction_date) as check_array
+from main_t
+    )
+
+select
+    store_num,
+    transaction_id,
+    transaction_no,
+    original_transaction_id,
+    ecomm_order_id,
+    ecomm_store_flag,
+    order_timestamp,
+    consignment_code,
+    begin_timestamp,
+    register_num,
+    cashier_no,
+    check_type,
+    pos_str,
+    transaction_type_code,
+    fulfillment_system_code,
+    retail_txn_line_item_type_code,
+    item_number,
+    upc_number,
+    actual_entry_price,
+    regular_unit_price,
+    quantity,
+    cost,
+    discount_amount,
+    sales,
+    card_number,
+    properties_data,
+    item_usage_code,
+    is_merchandised,
+    item_non_merchandise_code,
+    transaction_date,
+    check_flag,
+    check_array,
+    array_contains(check_array, "P") and array_contains(check_array, "N") as exchange_flag,
+    case
+        when check_flag='N' then 0
+        else sales end as exchange_sales
+from stg_t
 
 
 ------------------------prdupcee------------------

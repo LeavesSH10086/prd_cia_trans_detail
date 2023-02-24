@@ -7,6 +7,10 @@
 -- ADDING PHL ECOMM STORE
 -- Editor: Alston
 ------------------------------------------------------------------------------------------------------------------------
+----------------------------------------------------------------------------------
+-- Test issuance:
+--  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1_fgl_auditworks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20220401000000
+----------------------------------------------------------------------------------
 
 drop table if exists ${BW}.prd_d_av_transaction_header;
 create table ${BW}.prd_d_av_transaction_header as
@@ -106,54 +110,201 @@ create table ${BW}.prd_d_tmp_fgl_pos_detail as
         and prd.pos_identifier_type = 1
         ;
 
-
 create or replace view ${BW}.prd_d_v_tmp_pos_detail_fgl as
-    select store_num,
-            transaction_id,
-            pos_str,
-            ecomm_order_id,
-            ecomm_return_flag,
-            transaction_no,
-            day_dt,
-            p_trans_monthid,
-            str_date,
-            register_num,
-            cashier_no,
-            transaction_date,
-            ecomm_flag,
-            ecomm_store_flag,
-            pos_transaction_id,
-            line_action,
-            product_num,
-            upc_no,
-            (sum(transaction_unit_price_amt * quantity) / sum(quantity)) as transaction_unit_price_amt,
-            sum(price * quantity) / sum(quantity) as price,
-            partition_batch_ts
-        , cast(sum(a.quantity) as double) as units
-        , round(cast(sum(a.sales) as double), 2) as sales
-    from ${BW}.prd_d_tmp_fgl_pos_detail a
-    GROUP BY store_num,
-            transaction_id,
-            pos_str,
-            ecomm_order_id,
-            ecomm_return_flag,
-            transaction_no,
-            day_dt,
-            p_trans_monthid,
-            str_date,
-            register_num,
-            cashier_no,
-            line_action,
-            transaction_date,
-            ecomm_flag,
-            ecomm_store_flag,
-            pos_transaction_id,
-            product_num,
-            upc_no,
-            --transaction_unit_price_amt,
-            --price,
-            partition_batch_ts
-    ;
+with main_t as (
+select store_num,
+    transaction_id,
+    pos_str,
+    ecomm_order_id,
+    ecomm_return_flag,
+    transaction_no,
+    day_dt,
+    p_trans_monthid,
+    str_date,
+    register_num,
+    cashier_no,
+    transaction_date,
+    ecomm_flag,
+    ecomm_store_flag,
+    pos_transaction_id,
+    line_action,
+    product_num,
+    upc_no,
+    (sum(transaction_unit_price_amt * quantity) / sum(quantity)) as transaction_unit_price_amt,
+    sum(price * quantity) / sum(quantity) as price,
+    partition_batch_ts
+, cast(sum(a.quantity) as double) as units
+, round(cast(sum(a.sales) as double), 2) as sales
+from ${BW}.prd_d_tmp_fgl_pos_detail a
+GROUP BY store_num,
+    transaction_id,
+    pos_str,
+    ecomm_order_id,
+    ecomm_return_flag,
+    transaction_no,
+    day_dt,
+    p_trans_monthid,
+    str_date,
+    register_num,
+    cashier_no,
+    line_action,
+    transaction_date,
+    ecomm_flag,
+    ecomm_store_flag,
+    pos_transaction_id,
+    product_num,
+    upc_no,
+    partition_batch_ts
+    ),
+
+stg_t as (
+select
+    store_num,
+    transaction_id,
+    pos_str,
+    ecomm_order_id,
+    ecomm_return_flag,
+    transaction_no,
+    day_dt,
+    p_trans_monthid,
+    str_date,
+    register_num,
+    cashier_no,
+    transaction_date,
+    ecomm_flag,
+    ecomm_store_flag,
+    pos_transaction_id,
+    line_action,
+    product_num,
+    upc_no,
+    transaction_unit_price_amt,
+    price,
+    partition_batch_ts,
+    units,
+    sales,
+    CASE
+    WHEN sales < 0  THEN 'N'
+    WHEN sales > 0  THEN 'P'
+    WHEN sales = 0  THEN 'Z'
+    ELSE 'U' END AS check_flag
+    from main_t
+),
+
+stg_t_2 as (
+select
+    store_num,
+    transaction_id,
+    pos_str,
+    ecomm_order_id,
+    ecomm_return_flag,
+    transaction_no,
+    day_dt,
+    p_trans_monthid,
+    str_date,
+    register_num,
+    cashier_no,
+    transaction_date,
+    ecomm_flag,
+    ecomm_store_flag,
+    pos_transaction_id,
+    line_action,
+    product_num,
+    upc_no,
+    transaction_unit_price_amt,
+    price,
+    partition_batch_ts,
+    units,
+    sales,
+    check_flag,
+    collect_set(check_flag) over (partition by store_num, transaction_id, transaction_date, register_num,cashier_no) as check_array
+    from stg_t
+)
+
+
+select
+    store_num,
+    transaction_id,
+    pos_str,
+    ecomm_order_id,
+    ecomm_return_flag,
+    transaction_no,
+    day_dt,
+    p_trans_monthid,
+    str_date,
+    register_num,
+    cashier_no,
+    transaction_date,
+    ecomm_flag,
+    ecomm_store_flag,
+    pos_transaction_id,
+    line_action,
+    product_num,
+    upc_no,
+    transaction_unit_price_amt,
+    price,
+    partition_batch_ts,
+    units,
+    sales,
+    check_flag,
+    check_array,
+    array_contains(check_array, "P") and array_contains(check_array, "N") as exchange_flag,
+    case
+        when check_flag='N' then 0
+        else sales end as exchange_sales
+    from stg_t_2
+
+;
+
+
+
+-- create or replace view ${BW}.prd_d_v_tmp_pos_detail_fgl as
+--     select store_num,
+--             transaction_id,
+--             pos_str,
+--             ecomm_order_id,
+--             ecomm_return_flag,
+--             transaction_no,
+--             day_dt,
+--             p_trans_monthid,
+--             str_date,
+--             register_num,
+--             cashier_no,
+--             transaction_date,
+--             ecomm_flag,
+--             ecomm_store_flag,
+--             pos_transaction_id,
+--             line_action,
+--             product_num,
+--             upc_no,
+--             (sum(transaction_unit_price_amt * quantity) / sum(quantity)) as transaction_unit_price_amt,
+--             sum(price * quantity) / sum(quantity) as price,
+--             partition_batch_ts
+--         , cast(sum(a.quantity) as double) as units
+--         , round(cast(sum(a.sales) as double), 2) as sales
+--     from ${BW}.prd_d_tmp_fgl_pos_detail a
+--     GROUP BY store_num,
+--             transaction_id,
+--             pos_str,
+--             ecomm_order_id,
+--             ecomm_return_flag,
+--             transaction_no,
+--             day_dt,
+--             p_trans_monthid,
+--             str_date,
+--             register_num,
+--             cashier_no,
+--             line_action,
+--             transaction_date,
+--             ecomm_flag,
+--             ecomm_store_flag,
+--             pos_transaction_id,
+--             product_num,
+--             upc_no,
+--             --transaction_unit_price_amt,
+--             --price,
+--             partition_batch_ts
+--     ;
+
 
 DROP TABLE IF EXISTS ${BW}.prd_d_prdupcee;
 create table ${BW}.prd_d_prdupcee as
