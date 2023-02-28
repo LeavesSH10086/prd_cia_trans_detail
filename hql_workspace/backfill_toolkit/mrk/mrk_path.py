@@ -1,0 +1,15 @@
+
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202201',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202202',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202203',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202204',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202205',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202206',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202207',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202208',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202209',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202210',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202211',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202212',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202301',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=202302'

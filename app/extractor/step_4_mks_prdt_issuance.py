@@ -509,299 +509,41 @@ class BuildTransactionSku:
         """
         marks = (hc.sql(
             """
-            with ecom_txn as (
             select 
-                distinct 
-                pos_transaction_id,
-                coalesce(ecomm_order_id,header_trk_num) as ecomm_order_id
-                from 
-                eim_encrypted.base_mks_sales_fct
-                where 
-                transaction_date between '{start_dt}' and '{end_dt}'
-                and 
-                (ecomm_order_id is not null
-                or 
-                header_trk_num is not null
-                )
-
-            ),
-
-            store as (
-                select 
-                    lpad(cast(a.store_num as string), 4, '0') as store_num,
-                    a.store_name,
-                    a.store_province,
-                    a.store_city,
-                    a.store_status,
-                    a.store_postal_code,
-                    a.store_fsa,
-                    a.banner as store_banner
-
-                    from (
-                        select 
-                        distinct 
-                        -- case when store_num = '344' then '6344' else store_num end as store_num, 
-                        store_num,
-                        store_name, state_province as store_province, city as store_city,
-                        store_status, postal_code as store_postal_code, FSA as store_fsa, 
-                        case 
-                            when sbu_cd = 'CTR' and store_num = '6997' then 'PHL'
-                            else banner_cd end as banner,
-                        ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status) as rownumber
-                        from 
-                        bw_customer_analytics_preprod.prd_store_lookup
-                        where  
-                            banner_cd = 'MRK'
-                        )
-                    as a 
-                    where a.rownumber = 1
-                ),
-
-
-            main_t as (
-            select 
-                'MRK' as banner, 
-                'MRK' as p_banner,
-
-                main.product_num,
-                main.product_line_id,
-
-                case 
-                    when main.store_num = '0344' then '6344'
-                    else main.store_num 
-                end as store_num,
-                main.transaction_date,
-                main.transaction_tm,
-                main.source_transaction_num as pos_transaction_id,
-                main.register_num,
-                main.cashier_num,
-                main.tran_seq_num,
-                case 
-                    when main.item_transaction_qty > 0 then item_transaction_qty
-                    when main.item_return_qty < 0  then item_return_qty
-                    else 0 
-                end as quantity,
-
-                case 
-                    when main.item_price = 0 then round(main.item_extended_retail/(main.item_transaction_qty + main.item_return_qty), 2)
-                    else round(main.item_price,2) 
-                end as price,
-
-                case 
-                    when (item_transaction_qty + item_return_qty) = 0 then 0 
-                    when item_transaction_qty > 0 and item_price <> 0 then round((item_price - abs(mrkdown_amt_retail)/item_transaction_qty) , 2)
-                    when item_transaction_qty > 0 and item_price = 0 then round((item_extended_retail/(item_transaction_qty + item_return_qty) - (abs(mrkdown_amt_retail)/item_transaction_qty)) , 2)
-                    when item_return_qty <  0 and item_price <> 0 then round((item_price + (abs(mrkdown_amt_retail)/item_return_qty)), 2)
-                    when item_return_qty <  0 and item_price = 0 then round((item_extended_retail/(item_transaction_qty + item_return_qty) + (abs(mrkdown_amt_retail)/item_return_qty)), 2)
-                    else
-                    round( abs(item_total_retail) / abs(item_transaction_qty + item_return_qty), 2)
-                end as transaction_unit_price_amt,
-                main.item_total_retail as sales,
-                'NA' as  order_cancel_ind,
-                ecom_txn.ecomm_order_id,
-
-                main.lms_transaction_id,
-                main.loyalty_card_num,
-                main.item_cost,
-                main.item_extended_cost,
-                main.item_total_cost,
-                main.item_extended_retail,
-                main.mrkdown_amt_retail,
-                main.mrkdown_amt_cost,
-                ------------------------------------------------------------------------------------------
-                case 
-                    when main.store_num = '0344' then 'Y'
-                    else 'N' 
-                end as ecomm_flag,
-
-                regexp_replace(transaction_date, '-', '') as yyyymmdd,
-
-                case 
-                    when main.store_num = '0344' and main.transaction_date < '2018-12-17' then '999'
-                    when main.store_num = '0344' and main.transaction_date >= '2018-12-17' then '9999'
-                    else lpad(cast(register_num as string), 4, '0')
-                end as terminal_id,
-
-                case
-                    when main.store_num = '0344' and main.transaction_date < '2018-12-17' then coalesce(substring(ecomm_order_id, 2, 8), lpad(cast(source_transaction_num as string), 9 ,'0'))
-                    when main.store_num = '0344' and main.transaction_date >= '2018-12-17' then coalesce(cast(ecomm_order_id as string), lpad(cast(source_transaction_num as string), 9 ,'0'))
-                    else lpad(cast(source_transaction_num as string), 9 ,'0')
-                end as tran_num,
-
-
-                store.store_name,
-                store.store_province,
-                store.store_city,
-                store.store_status,
-                store.store_postal_code,
-                store.store_fsa
-
-                from 
-                    eim_encrypted.base_mks_sales_item_fct as main 
-                left join 
-                    ecom_txn
-                on 
-                    main.pos_transaction_id = ecom_txn.pos_transaction_id
-                left join 
-                    store 
-                on 
-                    main.store_num = store.store_num
-                where 
-                main.transaction_date between '{start_dt}' and '{end_dt}'
-                )
-
-
-            select 
-                banner, 
-                p_banner,
-                product_num,
-                store_num,
-                pos_transaction_id,
-                register_num,
-                transaction_date,
-                ecomm_flag,
-                ecomm_order_id,
-                order_cancel_ind,
-                sum(quantity) as quantity,
-                round(avg(price), 2) as price,
-                sum(sales) as sales,
-                round(abs(sum(transaction_unit_price_amt)/sum(quantity)), 3) as transaction_unit_price_amt,
-                case 
-                when lms_transaction_id = '' then concat(banner,store_num,terminal_id, yyyymmdd, tran_num)
-                else coalesce(lms_transaction_id, concat(banner,store_num,terminal_id, yyyymmdd, tran_num)) 
-                end as lms_transaction_id,
-                store_name,
-                store_province,
-                store_city,
-                store_status,
-                store_postal_code,
-                store_fsa,
-                substring(yyyymmdd, 1, 6) as p_trans_monthid,
-
-                transaction_tm as transaction_time,
-                round(avg(item_cost),2) as cost
-                -- loyalty_card_num,
-                -- item_extended_cost,
-                -- item_total_cost,
-                -- item_extended_retail,
-                -- mrkdown_amt_retail,
-                -- mrkdown_amt_cost,
-
-            from main_t
-            group by 
-                banner, 
-                p_banner,
-                product_num,
-                store_num,
-                pos_transaction_id,
-                register_num,
-                transaction_date,
-                ecomm_flag,
-                ecomm_order_id,
-                order_cancel_ind,
-                case 
-                when lms_transaction_id = '' then concat(banner,store_num,terminal_id, yyyymmdd, tran_num)
-                else coalesce(lms_transaction_id, concat(banner,store_num,terminal_id, yyyymmdd, tran_num)) 
-                end,
-                store_name,
-                store_province,
-                store_city,
-                store_status,
-                store_postal_code,
-                store_fsa,
-                p_trans_monthid,
-                transaction_time
-
-
-            """.format(tbl=constants.CSS_MRK_POS_DETAIL,
-                       start_dt=self.last_batch_dt,
+            banner,
+            p_banner,
+            product_num,
+            store_num,
+            pos_transaction_id,
+            register_num,
+            transaction_date,
+            ecomm_flag,
+            ecomm_order_id,
+            order_cancel_ind,
+            store_name,
+            store_province,
+            store_city,
+            store_status,
+            store_postal_code,
+            store_fsa,
+            quantity,
+            price,
+            sales,
+            transaction_unit_price_amt,
+            lms_transaction_id,
+            p_trans_monthid,
+            transaction_time,
+            cost,
+            check_flag,
+            check_array,
+            exchange_flag,
+            exchange_sales
+            from 
+            bw_customer_analytics2.stg_mks_pos_detail
+            where 
+            transaction_date between '{start_dt}' and '{end_dt}'
+            """.format(start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
-        )
-        )
-
-        return marks
-
-    def marks_pos_detail(self):
-        '''
-        2022-06-14 need to fix for ectm
-        :return:
-        '''
-
-        store = self.other_store
-
-        marks_store = store.filter(col('banner') == lit('MRK')).drop('banner')
-
-        marks_pos_detail = (hc.sql("""select * 
-                                          from bw_customer_analytics2.prd_d_tmp_pos_total_marks 
-                                          where transaction_date >= "{start_dt}"
-                                        and transaction_date <= "{end_dt}"
-                                        """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
-                            .withColumn('ecomm_flag',
-                                        when((col('store_num') == lit('6344'))
-                                             # & (col('register_num') == lit(67)))
-                                             , lit('Y'))
-                                        .otherwise(lit('N')))
-                            .withColumn('yyyymmdd',
-                                        regexp_replace(col('transaction_date').cast(StringType()),
-                                                       '-', ''))
-                            .withColumn('terminal_id',
-                                        when(((col('store_num') == lit('6344'))
-                                              & (to_date(col('transaction_date')) < to_date(lit('2018-12-17')))
-                                              )
-                                             , lit('999'))
-                                        .when(((col('store_num') == lit('6344'))
-                                               & (to_date(col('transaction_date')) >= to_date(lit('2018-12-17')))
-                                               )
-                                              , lit('9999'))
-                                        .otherwise(lpad(col('register_num').cast(StringType()), 4, '0')))
-                            .withColumn('tran_num',
-                                        when(((col('store_num') == lit('6344'))
-                                              & (to_date(col('transaction_date')) < to_date(lit('2018-12-17')))
-                                              ),
-                                             coalesce(col('ecomm_order_id').substr(2, 8),
-                                                      lpad(col('pos_transaction_id').cast(StringType()), 9, '0'))
-                                             )
-                                        .when(((col('store_num') == lit('6344'))
-                                               & (to_date(col('transaction_date')) >= to_date(lit('2018-12-17')))
-                                               ),
-                                              coalesce(
-                                                  # col('ecomm_order_id').substr(1, 9), # Update id for 10 digits
-                                                  col('ecomm_order_id').cast(StringType()),
-                                                  lpad(col('pos_transaction_id').cast(StringType()), 9, '0'))
-                                              )
-                                        .otherwise(lpad(col('pos_transaction_id').cast(StringType()), 9, '0')))
-                            .withColumn('lms_transaction_id',
-                                        concat('banner', 'store_num', 'terminal_id', 'yyyymmdd',
-                                               'tran_num'))
-                            .withColumn('p_trans_monthid',
-                                        regexp_replace(col("transaction_date"), '-', '').substr(1, 6))
-                            )
-
-        marks = (marks_pos_detail
-            .join(broadcast(marks_store), 'store_num', 'left')
-            .select(
-            'banner',
-            'p_banner',
-            'product_id',
-            'store_num',
-            'pos_transaction_id',
-            'register_num',
-            'transaction_date',
-            'ecomm_flag',
-            'ecomm_order_id',
-            'order_cancel_ind',
-            'quantity',
-            'price',
-            'sales',
-            'transaction_unit_price_amt',
-            'lms_transaction_id',
-            'store_name',
-            'store_province',
-            'store_city',
-            'store_status',
-            'store_postal_code',
-            'store_fsa',
-            'p_trans_monthid'
         )
         )
 
@@ -1242,19 +984,35 @@ class BuildTransactionSku:
         # lms_other.filter(col('originating_transnumber') == lit('SPC4370010120190309000005682')).show(10, False)
 
         # w = Window.partitionBy('lms_transaction_id', 'dt')
-        w = Window.partitionBy('lms_transaction_id')
+        w = Window.partitionBy('store_num', 'transaction_date', 'register_num', 'pos_transaction_id', 'lms_transaction_id')
 
-        marks = (self.css_marks_pos_detail()
-                 .withColumn('dt', to_date(col('transaction_date')))
-                 .withColumn('total_sales',
-                             when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.00)),
-                                  round(sum(col('sales')).over(w), 2))
-                             .otherwise(lit(0)))
-                 .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
-                             .otherwise(round((col('sales') / col('total_sales')), 6))
-                             )
-                 .drop('total_sales')
-                 )  # could've been done in  marks_pos_detail()
+        marks_purchase = (self.css_marks_pos_detail()
+                          .filter(col('exchange_flag') == False)
+                          .withColumn('dt', to_date(col('transaction_date')))
+                          .withColumn('total_sales',
+                                      when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
+                                           round(sum(col('sales')).over(w), 2))
+                                      .otherwise(lit(0)))
+                          .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+                                      .otherwise(round((col('sales') / col('total_sales')), 6))
+                                      )
+                          .drop('total_sales')
+                          )
+
+        marks_exchange = (self.css_marks_pos_detail()
+                          .filter(col('exchange_flag') == True)
+                          .withColumn('dt', to_date(col('transaction_date')))
+                          .withColumn('total_sales',
+                                      when((abs(round(sum(col('exchange_sales')).over(w), 2)) > lit(0.01)),
+                                           round(sum(col('exchange_sales')).over(w), 2))
+                                      .otherwise(lit(0)))
+                          .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+                                      .otherwise(round((col('exchange_sales') / col('total_sales')), 6))
+                                      )
+                          .drop('total_sales')
+                          )
+
+        marks = marks_purchase.unionByName(marks_exchange)
 
         marks_product = self.marks_product_dim
 
