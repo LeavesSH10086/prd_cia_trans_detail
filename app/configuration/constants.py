@@ -75,6 +75,7 @@ class CiaTransDetailConfig(object):
     FGLF_PRODUCT_ITEM_FCT = 'bw_customer_analytics2.prd_v_fglf_item_current_item_fct_v2'
     # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
     TMP_POS_DETAIL_FGLF = 'bw_customer_analytics2.prd_d_tmp_fglf_pos_detail'
+    TMP_V_POS_DETAIL_FGLF = 'bw_customer_analytics2.prd_v_fglf_pos_detail'
 
     #####################################################################################
     # step5_ctp_product_issuance.py output

@@ -45,7 +45,7 @@ if __name__ == '__main__':
     select * from
     bw_customer_analytics2.ay_test_product_issuance_fgl_mks 
     where p_banner IN ('SPC', 'ATM', 'PHL')
-    and p_trans_dateid >='20220101'
+    and p_trans_dateid >='20210101'
     """)
 
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail'
