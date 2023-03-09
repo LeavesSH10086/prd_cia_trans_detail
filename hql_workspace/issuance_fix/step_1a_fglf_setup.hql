@@ -1,5 +1,3 @@
-
-
 ----------------------------------------------------------------------------------
 -- Test issuance:
 --  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1a_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20230130000000
@@ -40,14 +38,15 @@ select
         and lower(infocodeid) = 'ly' and lower(dataareaid) = 'fgls'
 
         --- added this line as solution to fix duplicate issue from 'retailtransactioninfocodetrans' table
-        and substring(retailtransactioninfocodetrans.businessdate, 1, 10) == substring(transdate,1,10))  a
+--         and substring(retailtransactioninfocodetrans.businessdate, 1, 10) == substring(transdate,1,10)
+        )  a
     right  join
      (select
         *,
         row_number() over
             (
             partition by
-                linenum, barcode, itemid, round(price, 2), transdate, transtime, store,  variantid, businessdate, channel, inventlocationid
+                barcode, itemid, round(price, 2), transdate, transtime, store,  variantid, businessdate, channel, inventlocationid
             order by
                 cast(netamount as double) asc
             ) as dedup
