@@ -1,6 +1,10 @@
 ----------------------------------------------------------------------------------
 -- Test issuance:
---  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1a_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20230130000000
+--
+--
+--
+--
+-- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1a_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20210101000000
 ------------------------------------------------------------------------------------
 drop table ${BW}.prd_d_tmp_fglf_pos_detail;
 
@@ -46,7 +50,7 @@ select
         row_number() over
             (
             partition by
-                barcode, itemid, round(price, 2), transdate, transtime, store,  variantid, businessdate, channel, inventlocationid
+                linenum, barcode, itemid, round(price, 2), transdate, transtime, store,  variantid, businessdate, channel, inventlocationid
             order by
                 cast(netamount as double) asc
             ) as dedup

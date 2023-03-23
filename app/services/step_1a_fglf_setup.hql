@@ -46,7 +46,7 @@ select
         row_number() over
             (
             partition by
-                barcode, itemid, round(price, 2), transdate, transtime, store,  variantid, businessdate, channel, inventlocationid
+                linenum, barcode, itemid, round(price, 2), transdate, transtime, store,  variantid, businessdate, channel, inventlocationid
             order by
                 cast(netamount as double) asc
             ) as dedup

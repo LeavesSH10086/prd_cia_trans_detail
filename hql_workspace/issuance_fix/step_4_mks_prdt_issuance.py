@@ -9,7 +9,7 @@
 # spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/marks_fix/step_3_marks_run_backfill.py O 20220101000000 15 120
 
 # High issuance testing:
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_4_mks_prdt_issuance.py O 20220101000000 20 250
+# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_4_mks_prdt_issuance.py O 20210101000000 20 250
 
 import sys, os
 
@@ -1074,6 +1074,8 @@ class BuildTransactionSku:
 
         # w = Window.partitionBy('lms_transaction_id', 'dt')
         w = Window.partitionBy('store_num', 'transaction_date', 'register_num', 'pos_transaction_id', 'lms_transaction_id')
+        w_p = Window.partitionBy('store_num', 'transaction_date', 'register_num', 'lms_transaction_id')
+        w_e = Window.partitionBy('store_num', 'transaction_date', 'register_num', 'lms_transaction_id')
 
         # marks = (self.css_marks_pos_detail()
         #          .withColumn('dt', to_date(col('transaction_date')))
@@ -1091,8 +1093,8 @@ class BuildTransactionSku:
                           .filter(col('exchange_flag') == False)
                           .withColumn('dt', to_date(col('transaction_date')))
                           .withColumn('total_sales',
-                                      when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
-                                           round(sum(col('sales')).over(w), 2))
+                                      when((abs(round(sum(col('sales')).over(w_p), 2)) > lit(0.01)),
+                                           round(sum(col('sales')).over(w_p), 2))
                                       .otherwise(lit(0)))
                           .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
                                       .otherwise(round((col('sales') / col('total_sales')), 6))
@@ -1104,8 +1106,8 @@ class BuildTransactionSku:
                           .filter(col('exchange_flag') == True)
                           .withColumn('dt', to_date(col('transaction_date')))
                           .withColumn('total_sales',
-                                      when((abs(round(sum(col('exchange_sales')).over(w), 2)) > lit(0.01)),
-                                           round(sum(col('exchange_sales')).over(w), 2))
+                                      when((abs(round(sum(col('exchange_sales')).over(w_e), 2)) > lit(0.01)),
+                                           round(sum(col('exchange_sales')).over(w_e), 2))
                                       .otherwise(lit(0)))
                           .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
                                       .otherwise(round((col('exchange_sales') / col('total_sales')), 6))
@@ -1181,7 +1183,9 @@ class BuildTransactionSku:
         product_issuance = (pos.join(lms_product,
                                      # lms_product contains all product specific lm transaction detail data at bonus_code X product level
                                      [pos['lms_transaction_id'] == lms_product['ctc_join_key'],
-                                      pos['upc_no'] == lms_product['upc_prd_num']],
+                                      pos['upc_no'] == lms_product['upc_prd_num'],
+                                      pos['transaction_date'] == lms_product['transaction_date']
+                                      ],
                                      'inner')
             .join(ectm_product,
                   [pos['lms_transaction_id'] == ectm_product['originating_lms_transaction_id'],
@@ -1195,7 +1199,7 @@ class BuildTransactionSku:
 
                             lit('loyaltycurrency_earned'),
                             coalesce(
-                                round(ectm_product['sku_loyalty_currency_amt'], 4),
+                                # round(ectm_product['sku_loyalty_currency_amt'], 4),
                                 round(
                                     (lms_product['product_bonuscode_detail_exploded'].getItem(
                                         'loyaltycurrency_earned')
@@ -1229,7 +1233,9 @@ class BuildTransactionSku:
 
         other_issuance = (pos.join(lms_other,
                                    [pos['lms_transaction_id'] == lms_other['ctc_join_key'],
-                                    pos['dummy_upc_prd_num'] == lms_other['upc_prd_num']],
+                                    pos['dummy_upc_prd_num'] == lms_other['upc_prd_num'],
+                                    pos['transaction_date'] == lms_other['transaction_date']
+                                    ],
                                    # pos['transaction_date'] == lms_other['transaction_date']],
                                    'left')
                           .join(ectm_other,
@@ -1251,13 +1257,13 @@ class BuildTransactionSku:
                                           lms_other['other_bonuscode_detail_exploded'].getItem('bonuscode'),
                                           lit('loyaltycurrency_earned'),
                                           coalesce(
-                                              round(ectm_other['sku_loyalty_currency_amt'], 4),
+                                              # round(ectm_other['sku_loyalty_currency_amt'], 4),
                                               round((lms_other['other_bonuscode_detail_exploded'].getItem(
                                                   'loyaltycurrency_earned') * pos['weight']), 4)
                                           ),
                                           lit('loyaltycurrency_redeemed'),
                                           coalesce(
-                                              round(ectm_redeem['sku_loyalty_currency_amt'], 4),
+                                              # round(ectm_redeem['sku_loyalty_currency_amt'], 4),
                                               round((lms_other['other_bonuscode_detail_exploded'].getItem(
                                                   'loyaltycurrency_redeemed') * pos['weight']), 4)
                                           ),
@@ -1358,10 +1364,10 @@ if __name__ == '__main__':
     ################################################################################################################
     (product_issuance
      .write
-     .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_mks',
+     .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_mks_v2',
                   format='orc',
                   mode='overwrite',
-                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_mks')
+                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_mks_v2')
      )
 
     # Checked & founded ...
