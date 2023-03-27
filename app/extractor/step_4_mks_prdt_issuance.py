@@ -549,6 +549,92 @@ class BuildTransactionSku:
 
         return marks
 
+    def marks_pos_detail(self):
+        '''
+        2022-06-14 need to fix for ectm
+        :return:
+        '''
+
+        store = self.other_store
+
+        marks_store = store.filter(col('banner') == lit('MRK')).drop('banner')
+
+        marks_pos_detail = (hc.sql("""select * 
+                                          from bw_customer_analytics2.prd_d_tmp_pos_total_marks 
+                                          where transaction_date >= "{start_dt}"
+                                        and transaction_date <= "{end_dt}"
+                                        """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+                            .withColumn('ecomm_flag',
+                                        when((col('store_num') == lit('6344'))
+                                             # & (col('register_num') == lit(67)))
+                                             , lit('Y'))
+                                        .otherwise(lit('N')))
+                            .withColumn('yyyymmdd',
+                                        regexp_replace(col('transaction_date').cast(StringType()),
+                                                       '-', ''))
+                            .withColumn('terminal_id',
+                                        when(((col('store_num') == lit('6344'))
+                                              & (to_date(col('transaction_date')) < to_date(lit('2018-12-17')))
+                                              )
+                                             , lit('999'))
+                                        .when(((col('store_num') == lit('6344'))
+                                               & (to_date(col('transaction_date')) >= to_date(lit('2018-12-17')))
+                                               )
+                                              , lit('9999'))
+                                        .otherwise(lpad(col('register_num').cast(StringType()), 4, '0')))
+                            .withColumn('tran_num',
+                                        when(((col('store_num') == lit('6344'))
+                                              & (to_date(col('transaction_date')) < to_date(lit('2018-12-17')))
+                                              ),
+                                             coalesce(col('ecomm_order_id').substr(2, 8),
+                                                      lpad(col('pos_transaction_id').cast(StringType()), 9, '0'))
+                                             )
+                                        .when(((col('store_num') == lit('6344'))
+                                               & (to_date(col('transaction_date')) >= to_date(lit('2018-12-17')))
+                                               ),
+                                              coalesce(
+                                                  # col('ecomm_order_id').substr(1, 9), # Update id for 10 digits
+                                                  col('ecomm_order_id').cast(StringType()),
+                                                  lpad(col('pos_transaction_id').cast(StringType()), 9, '0'))
+                                              )
+                                        .otherwise(lpad(col('pos_transaction_id').cast(StringType()), 9, '0')))
+                            .withColumn('lms_transaction_id',
+                                        concat('banner', 'store_num', 'terminal_id', 'yyyymmdd',
+                                               'tran_num'))
+                            .withColumn('p_trans_monthid',
+                                        regexp_replace(col("transaction_date"), '-', '').substr(1, 6))
+                            )
+
+        marks = (marks_pos_detail
+            .join(broadcast(marks_store), 'store_num', 'left')
+            .select(
+            'banner',
+            'p_banner',
+            'product_id',
+            'store_num',
+            'pos_transaction_id',
+            'register_num',
+            'transaction_date',
+            'ecomm_flag',
+            'ecomm_order_id',
+            'order_cancel_ind',
+            'quantity',
+            'price',
+            'sales',
+            'transaction_unit_price_amt',
+            'lms_transaction_id',
+            'store_name',
+            'store_province',
+            'store_city',
+            'store_status',
+            'store_postal_code',
+            'store_fsa',
+            'p_trans_monthid'
+        )
+        )
+
+        return marks
+
     def product_bonus_code_mapping(self):
 
         w = Window.partitionBy('transnumber', 'cardnumber').orderBy('orig_transdate')
@@ -985,13 +1071,27 @@ class BuildTransactionSku:
 
         # w = Window.partitionBy('lms_transaction_id', 'dt')
         w = Window.partitionBy('store_num', 'transaction_date', 'register_num', 'pos_transaction_id', 'lms_transaction_id')
+        w_p = Window.partitionBy('store_num', 'transaction_date', 'register_num', 'lms_transaction_id')
+        w_e = Window.partitionBy('store_num', 'transaction_date', 'register_num', 'lms_transaction_id')
+
+        # marks = (self.css_marks_pos_detail()
+        #          .withColumn('dt', to_date(col('transaction_date')))
+        #          .withColumn('total_sales',
+        #                      when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.00)),
+        #                           round(sum(col('sales')).over(w), 2))
+        #                      .otherwise(lit(0)))
+        #          .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+        #                      .otherwise(round((col('sales') / col('total_sales')), 6))
+        #                      )
+        #          .drop('total_sales')
+        #          )  # could've been done in  marks_pos_detail()
 
         marks_purchase = (self.css_marks_pos_detail()
                           .filter(col('exchange_flag') == False)
                           .withColumn('dt', to_date(col('transaction_date')))
                           .withColumn('total_sales',
-                                      when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
-                                           round(sum(col('sales')).over(w), 2))
+                                      when((abs(round(sum(col('sales')).over(w_p), 2)) >= lit(0.01)),
+                                           round(sum(col('sales')).over(w_p), 2))
                                       .otherwise(lit(0)))
                           .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
                                       .otherwise(round((col('sales') / col('total_sales')), 6))
@@ -1003,14 +1103,14 @@ class BuildTransactionSku:
                           .filter(col('exchange_flag') == True)
                           .withColumn('dt', to_date(col('transaction_date')))
                           .withColumn('total_sales',
-                                      when((abs(round(sum(col('exchange_sales')).over(w), 2)) > lit(0.01)),
-                                           round(sum(col('exchange_sales')).over(w), 2))
+                                      when((abs(round(sum(col('exchange_sales')).over(w_e), 2)) >= lit(0.01)),
+                                           round(sum(col('exchange_sales')).over(w_e), 2))
                                       .otherwise(lit(0)))
                           .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
                                       .otherwise(round((col('exchange_sales') / col('total_sales')), 6))
                                       )
                           .drop('total_sales')
-                          )
+                          )  # could've been done in  marks_pos_detail()
 
         marks = marks_purchase.unionByName(marks_exchange)
 
@@ -1080,7 +1180,9 @@ class BuildTransactionSku:
         product_issuance = (pos.join(lms_product,
                                      # lms_product contains all product specific lm transaction detail data at bonus_code X product level
                                      [pos['lms_transaction_id'] == lms_product['ctc_join_key'],
-                                      pos['upc_no'] == lms_product['upc_prd_num']],
+                                      pos['upc_no'] == lms_product['upc_prd_num'],
+                                      pos['transaction_date'] == lms_product['transaction_date']
+                                      ],
                                      'inner')
             .join(ectm_product,
                   [pos['lms_transaction_id'] == ectm_product['originating_lms_transaction_id'],
@@ -1094,7 +1196,7 @@ class BuildTransactionSku:
 
                             lit('loyaltycurrency_earned'),
                             coalesce(
-                                round(ectm_product['sku_loyalty_currency_amt'], 4),
+                                # round(ectm_product['sku_loyalty_currency_amt'], 4),
                                 round(
                                     (lms_product['product_bonuscode_detail_exploded'].getItem(
                                         'loyaltycurrency_earned')
@@ -1128,7 +1230,9 @@ class BuildTransactionSku:
 
         other_issuance = (pos.join(lms_other,
                                    [pos['lms_transaction_id'] == lms_other['ctc_join_key'],
-                                    pos['dummy_upc_prd_num'] == lms_other['upc_prd_num']],
+                                    pos['dummy_upc_prd_num'] == lms_other['upc_prd_num'],
+                                    pos['transaction_date'] == lms_other['transaction_date']
+                                    ],
                                    # pos['transaction_date'] == lms_other['transaction_date']],
                                    'left')
                           .join(ectm_other,
@@ -1150,13 +1254,13 @@ class BuildTransactionSku:
                                           lms_other['other_bonuscode_detail_exploded'].getItem('bonuscode'),
                                           lit('loyaltycurrency_earned'),
                                           coalesce(
-                                              round(ectm_other['sku_loyalty_currency_amt'], 4),
+                                              # round(ectm_other['sku_loyalty_currency_amt'], 4),
                                               round((lms_other['other_bonuscode_detail_exploded'].getItem(
                                                   'loyaltycurrency_earned') * pos['weight']), 4)
                                           ),
                                           lit('loyaltycurrency_redeemed'),
                                           coalesce(
-                                              round(ectm_redeem['sku_loyalty_currency_amt'], 4),
+                                              # round(ectm_redeem['sku_loyalty_currency_amt'], 4),
                                               round((lms_other['other_bonuscode_detail_exploded'].getItem(
                                                   'loyaltycurrency_redeemed') * pos['weight']), 4)
                                           ),

@@ -1093,7 +1093,7 @@ class BuildTransactionSku:
                           .filter(col('exchange_flag') == False)
                           .withColumn('dt', to_date(col('transaction_date')))
                           .withColumn('total_sales',
-                                      when((abs(round(sum(col('sales')).over(w_p), 2)) > lit(0.01)),
+                                      when((abs(round(sum(col('sales')).over(w_p), 2)) >= lit(0.01)),
                                            round(sum(col('sales')).over(w_p), 2))
                                       .otherwise(lit(0)))
                           .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
@@ -1106,7 +1106,7 @@ class BuildTransactionSku:
                           .filter(col('exchange_flag') == True)
                           .withColumn('dt', to_date(col('transaction_date')))
                           .withColumn('total_sales',
-                                      when((abs(round(sum(col('exchange_sales')).over(w_e), 2)) > lit(0.01)),
+                                      when((abs(round(sum(col('exchange_sales')).over(w_e), 2)) >= lit(0.01)),
                                            round(sum(col('exchange_sales')).over(w_e), 2))
                                       .otherwise(lit(0)))
                           .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
