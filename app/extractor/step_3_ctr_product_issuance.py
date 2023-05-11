@@ -905,7 +905,8 @@ class BuildTransactionSku:
         # add product hierarchy fields
         # ctr_detail is the dataframe that contains 100% of CTR POS transaction detail records
         # product is the product_dim
-        ctr = (ctr_detail.join(broadcast(product), ctr_detail['product_number'] == product['product_number'], 'left')
+        #### ctr = (ctr_detail.join(broadcast(product), ctr_detail['product_number'] == product['product_number'], 'left')
+        ctr = (ctr_detail.join(product, ctr_detail['product_number'] == product['product_number'], 'left')
                .drop(product['product_number'])
                .select(ctr_cols)
                )  # ctr pos detail joined with store dim joined with product dim
@@ -1056,9 +1057,9 @@ if __name__ == '__main__':
     conf.set("spark.dynamicAllocation.maxExecutors", maxExecutors)
     # conf.set("spark.dynamicAllocation.enabled", False)
 
-    conf.set("spark.executor.memory", "20g")
+    conf.set("spark.executor.memory", "100g")
     # conf.set("spark.executor.instances", 20)
-    conf.set("spark.driver.memory", "55g")
+    conf.set("spark.driver.memory", "150g")
     conf.set("spark.executor.cores", 4)
     conf.set("spark.driver.cores", 5)
 
@@ -1110,6 +1111,16 @@ if __name__ == '__main__':
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
      .parquet(tbl_path))
+
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .saveAsTable('bw_customer_analytics_preprod.prd_cia_transaction_detail',
+    #               format='parquet',
+    #               mode='append',
+    #               path=tbl_path)
+    #  )
 
     if load_type == 'O':
         # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))

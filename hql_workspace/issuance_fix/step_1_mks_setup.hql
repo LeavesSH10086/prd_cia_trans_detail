@@ -1,6 +1,6 @@
 ----------------------------------------------------------------------------------
 -- Test issuance:
---  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2021-01-01' --hivevar NEW_BATCH_DT='2023-03-27'
+--  beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2021-01-01' --hivevar NEW_BATCH_DT='2023-04-04'
 ----------------------------------------------------------------------------------
 
 drop table if exists ${BW}.stg_mks_pos_detail;

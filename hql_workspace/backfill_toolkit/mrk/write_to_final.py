@@ -43,7 +43,7 @@ if __name__ == '__main__':
 
     main_table = hc.sql("""
     select * from
-    bw_customer_analytics2.ay_test_product_issuance_mks
+    bw_customer_analytics2.ay_test_product_issuance_mks_v2
     where p_banner IN ('MRK')
     and p_trans_dateid >='20210101'
     """)
