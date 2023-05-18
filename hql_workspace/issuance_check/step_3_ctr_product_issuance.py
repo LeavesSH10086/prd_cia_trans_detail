@@ -1,5 +1,5 @@
 """
-spark-submit --master yarn ~/BV_code/BV_transaction_detail/step3_other_banner_product_issuance.py  True 20171207000000 >~/BV_code/BV_transaction_detail/step1_lms_bonus_reference.log
+spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_check/step_3_ctr_product_issuance.py O 20230501000000 20 250
 
 """
 # import constants
@@ -138,8 +138,53 @@ class BuildTransactionSku:
 
         self.party_city_store = self.party_city_store()
         self.ctr_product_dim = self.ctr_product_dim()
+        ################################################################################################################
+        # Write test table Start
+        ################################################################################################################
+        (self.ctr_product_dim
+         .write
+         .saveAsTable('bw_customer_analytics2.ay_test_ctr_product_dim',
+                      format='orc',
+                      mode='overwrite',
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_ctr_product_dim')
+         )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
         self.bonus_reference = self.lms_bonus_reference()
+        ################################################################################################################
+        # Write test table Start
+        ################################################################################################################
+        (self.bonus_reference
+         .write
+         .saveAsTable('bw_customer_analytics2.ay_test_bonus_reference',
+                      format='orc',
+                      mode='overwrite',
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_bonus_reference')
+         )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
+
+        self.other_bonus_refer = self.other_bonus_reference()
+
         self.lms_product_issuance = self.lms_product_issuance()
+        ################################################################################################################
+        # Write test table Start
+        ################################################################################################################
+        (self.lms_product_issuance
+         .write
+         .saveAsTable('bw_customer_analytics2.ay_test_lms_product_issuance',
+                      format='orc',
+                      mode='overwrite',
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_lms_product_issuance')
+         )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
         self.ctr_pos_detail = self.ctr_pos_detail()
         self.col_list = [col('banner').cast(StringType()),
                          col('store_num').cast(StringType()),
@@ -384,7 +429,7 @@ class BuildTransactionSku:
                         and regexp_replace(keycode, '[^0-9]', '') = '1'
                         and rulestatus = 'A'
                         and bonusstatus = 'A'
-                        and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                        and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                         """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                               )
@@ -397,7 +442,7 @@ class BuildTransactionSku:
                                 and keycode = 'BRAND'
                                 and rulestatus = 'A'
                                 and bonusstatus = 'A'
-                                and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                                and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                                 """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                                )
@@ -441,7 +486,7 @@ class BuildTransactionSku:
                         and banner IN ('CTR', 'PTY')
                         and rulestatus = 'A'
                         and bonusstatus = 'A'
-                        and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
+                        and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                         """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt)
                             )
@@ -515,6 +560,27 @@ class BuildTransactionSku:
         ##### [20220915 Brand Offers]##################################################
         return bonus_reference
 
+    def other_bonus_reference(self):
+        ctr_other_bonus = (hc.sql(
+            """
+            select distinct  
+            'CTR_PTY' as banner_join,
+            bonuscode,
+            description	as other_description
+            from epsilon_lms_unencrypted_raw.lms_bonus_reference
+            where record_type = 2
+            and banner IN ('CTR', 'PTY')
+            and rulestatus = 'A'
+            and bonusstatus = 'A'
+            and trim(bonuscode) NOT LIKE 'B%'
+            and trim(bonuscode) NOT LIKE 'R%'
+            """
+
+        ))
+
+        return ctr_other_bonus
+
+
     def product_bonus_code_mapping(self):
         """
         This steps pulls all eligible loyalty transactions from epsilon_lms_encrypted_raw.lms_transaction_detail and joins with the output from the previous step: lms_bonus_reference()
@@ -535,7 +601,7 @@ class BuildTransactionSku:
                          and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}" -- eg. 20180915000000
                          and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}" -- eg. 20190915000000
                          and record_type = 2
-                         and product_status = 'A' 
+                         -- and product_status = 'A' 
                          and transnumber = originating_transnumber
                          and substr(transnumber, 1,2) = '00' """
                                   .format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
@@ -568,7 +634,7 @@ class BuildTransactionSku:
                                            "yyyy-MM-ddHH:mm:ss"))
                   .filter(col('transnumber').substr(1, 2) == '00')
                   .filter(col('netcost') > lit(0))
-                  .withColumn("transaction_date", first('orig_transdate').over(w))
+                  .withColumn("transaction_date", max('orig_transdate').over(w))
                   .withColumn('banner_j', lit('CTR_PTY'))  # Removed for PTY
                   .select('sku_int', 'cardnumber', 'originating_transnumber', 'transnumber',
                           'product_status', 'transaction_date', 'banner_j')
@@ -593,7 +659,9 @@ class BuildTransactionSku:
 
         col_lst = bonus_ref.columns + ['sku_int', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber',
                                        # 'net_cost', 'quantity',
-                                       'product_status', 'transaction_date', 'transaction_date']
+                                       'product_status',
+                                       # 'transaction_date',
+                                       'transaction_date']
 
         bonus_sku = (sku_df.join(bonus_ref,  # join lms_transaction_detail with bonus_refrence
                                  [sku_df['sku_int'] == bonus_ref['product_number'],
@@ -631,6 +699,21 @@ class BuildTransactionSku:
 
         bonus_sku = self.product_bonus_code_mapping().drop('banner', 'p_banner',
                                                            'p_trans_monthid')  # this contains product * bonus code level
+
+        ################################################################################################################
+        # Write test table Start
+        ################################################################################################################
+        (bonus_sku
+         .write
+         .saveAsTable('bw_customer_analytics2.ay_test_bonus_sku',
+                      format='orc',
+                      mode='overwrite',
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_bonus_sku')
+         )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
 
         # bonus_sku.cache()
         # print('bonus_sku:', bonus_sku.count())
@@ -685,7 +768,7 @@ class BuildTransactionSku:
                                                            "yyyy-MM-ddHH:mm:ss"))
                                      # to_timestamp(lit("2029-12-3123:59:59"), "yyyy-MM-ddHH:mm:ss"))
                                      )
-                         .withColumn('transaction_date', min('transaction_date1').over(w))
+                         .withColumn('transaction_date', max('transaction_date1').over(w))
                          .withColumn("transactiontype", col('transactiontype_array')[0])
                          )  # this is at transaction X bonus code level
 
@@ -765,11 +848,12 @@ class BuildTransactionSku:
                                                            "yyyy-MM-ddHH:mm:ss"))
                                      # to_timestamp(lit("2029-12-3123:59:59"), "yyyy-MM-ddHH:mm:ss"))
                                      )
-                         .withColumn('transaction_date', min('transaction_date1').over(w))
+                         .withColumn('transaction_date', max('transaction_date1').over(w))
                          .withColumn("transactiontype", col('transactiontype_array')[0])
                          )  # this is at transaction X bonus code level
 
-        col_lst = bonus_sku.columns + ['originating_transnumber',
+        col_lst = bonus_sku.columns + [
+            #'originating_transnumber',
                                        'earnedonvalue',
                                        'loyaltycurrency',
                                        'loyaltycurrency_redeemed',
@@ -777,12 +861,26 @@ class BuildTransactionSku:
                                        'p_trans_monthid',
                                        'transactiontype']
 
+        ################################################################################################################
+        # Write test table Start
+        ################################################################################################################
+        (point_dtl
+         .write
+         .saveAsTable('bw_customer_analytics2.ay_test_point_dtl',
+                      format='orc',
+                      mode='overwrite',
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_point_dtl')
+         )
+
+        ################################################################################################################
+        # Write test table End
+        ################################################################################################################
+
         lms_product_issuance = (point_dtl  # this is at originating_transnumber X bosnus_code level
                                 .join(bonus_sku,  # this is at originating_transnumber X product X bosnus_code level
                                       [bonus_sku['originating_transnumber'] == point_dtl['originating_transnumber'],
                                        bonus_sku['bonuscode'] == point_dtl['bonuscode'],
-                                       substring(bonus_sku['transaction_date'], 1, 16) == substring(
-                                           point_dtl['transaction_date'], 1, 16)],
+                                       substring(bonus_sku['transaction_date'], 1, 10) == substring(point_dtl['transaction_date'], 1, 10)],
                                       'left')
                                 .drop(bonus_sku['originating_transnumber'])
                                 .drop(bonus_sku['bonuscode'])
@@ -829,9 +927,9 @@ class BuildTransactionSku:
 
         lms.cache()
         print('lms:', lms.count())
-        # lms.filter(col('originating_transnumber') == lit('0012214120331160000000010376')).show(20, False)
 
-        # lms.filter(col('originating_transnumber') == lit('0001118091834220000000010215')).show(10, False)
+
+        other_bonus_ref = (self.other_bonus_refer)
 
         # to get product specific bonus and aggregate issuance at product level
         lms_product = (lms.filter(lms['product_number'] != lit(9999999))
@@ -847,13 +945,22 @@ class BuildTransactionSku:
 
         # to get non-product specific (a.k.a mass offers) bonus and aggregate issuance at product level
         lms_other = (lms.filter(lms['product_number'] == lit(9999999))
+                     .join(other_bonus_ref,
+                           [
+                               lms['bonuscode'] == other_bonus_ref['bonuscode']
+                           ], 'left')
+                     .withColumn('new_description', coalesce(lms['description'], other_bonus_ref['other_description']))
+                     .drop(lms['description'])
+                     .drop(other_bonus_ref['other_description'])
+                     .drop(other_bonus_ref['bonuscode'])
+                     ## .withColumnRenamed('new_description', 'description')
                      .withColumn('other_bonuscode_detail_exploded',
                                  create_map(lit('bonuscode'), col('bonuscode'),
                                             lit('loyaltycurrency_earned'), col('loyaltycurrency'),
                                             lit('loyaltycurrency_redeemed'), col('loyaltycurrency_redeemed'),
                                             lit('earnedonvalue'), col('earnedonvalue'),
                                             lit('description'),
-                                            col('description')))  # this creates an array of map type
+                                            col('new_description')))  # this creates an array of map type
                      .select('originating_transnumber', 'cardnumber', 'product_number', 'transaction_date',
                              'transactiontype', 'other_bonuscode_detail_exploded')
                      )
@@ -1098,19 +1205,19 @@ if __name__ == '__main__':
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
                                                                                                      suf=suffix)
     # # for test pty:
-    # (ctr_product_issuance
-    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .write.mode('overwrite')
-    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .option("maxRecordsPerFile", 1000000)
-    #  .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty'))
-
     (ctr_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write.mode(mode)
+     .write.mode('overwrite')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .parquet(tbl_path))
+     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty'))
+
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write.mode(mode)
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .parquet(tbl_path))
 
     # (ctr_product_issuance
     #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
@@ -1122,62 +1229,62 @@ if __name__ == '__main__':
     #               path=tbl_path)
     #  )
 
-    if load_type == 'O':
-        # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
-        hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
-
-        (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}_ctr
-                        (
-                          banner string,
-                          store_num string,
-                          lms_transaction_id string, --
-                          loyalty_card_num string,
-                          transactiontype string,
-                          product_number string, --
-                          digital_product_p_code string,
-                          transaction_unit_price_amt double,
-                          price double,
-                          cost double,
-                          deal_num string,
-                          deal_year string,
-                          ecomm_order_id string,
-                          order_cancel_ind string,
-                          ecomm_flag string,
-                          quantity double,
-                          sales double,
-                          transaction_time int, --
-                          transaction_date date, --
-                          weight double,
-                          store_name string,
-                          store_province string,
-                          store_city string,
-                          store_status string,
-                          store_postal_code string,
-                          store_fsa string,
-                          division_cd string,
-                          lob_cd string,
-                          sub_lob_cd string,
-                          category_cd string,
-                          subcategory_cd string,
-                          fineline_cd string,
-                          brand_name string,
-                          sub_brand_name string,
-                          other_bonuscode_detail array<map<string,string>>,
-                          product_bonuscode_detail array<map<string,string>>,
-                          other_loyaltycurrency_earned double,
-                          product_loyaltycurrency_earned double,
-                          total_loyaltycurrency_earned double,
-                          loyaltycurrency_redeemed double,
-                          costar_invoice_num string)
-                        PARTITIONED BY (
-                          p_trans_monthid string,
-                          p_trans_dateid string)
-                        STORED AS PARQUET
-                        LOCATION
-                          'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
-                          """.format(tbl=tblname, suf=suffix)))
-
-        hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}_ctr'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    # if load_type == 'O':
+    #     # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
+    #     hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
+    #
+    #     (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}_ctr
+    #                     (
+    #                       banner string,
+    #                       store_num string,
+    #                       lms_transaction_id string, --
+    #                       loyalty_card_num string,
+    #                       transactiontype string,
+    #                       product_number string, --
+    #                       digital_product_p_code string,
+    #                       transaction_unit_price_amt double,
+    #                       price double,
+    #                       cost double,
+    #                       deal_num string,
+    #                       deal_year string,
+    #                       ecomm_order_id string,
+    #                       order_cancel_ind string,
+    #                       ecomm_flag string,
+    #                       quantity double,
+    #                       sales double,
+    #                       transaction_time int, --
+    #                       transaction_date date, --
+    #                       weight double,
+    #                       store_name string,
+    #                       store_province string,
+    #                       store_city string,
+    #                       store_status string,
+    #                       store_postal_code string,
+    #                       store_fsa string,
+    #                       division_cd string,
+    #                       lob_cd string,
+    #                       sub_lob_cd string,
+    #                       category_cd string,
+    #                       subcategory_cd string,
+    #                       fineline_cd string,
+    #                       brand_name string,
+    #                       sub_brand_name string,
+    #                       other_bonuscode_detail array<map<string,string>>,
+    #                       product_bonuscode_detail array<map<string,string>>,
+    #                       other_loyaltycurrency_earned double,
+    #                       product_loyaltycurrency_earned double,
+    #                       total_loyaltycurrency_earned double,
+    #                       loyaltycurrency_redeemed double,
+    #                       costar_invoice_num string)
+    #                     PARTITIONED BY (
+    #                       p_trans_monthid string,
+    #                       p_trans_dateid string)
+    #                     STORED AS PARQUET
+    #                     LOCATION
+    #                       'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
+    #                       """.format(tbl=tblname, suf=suffix)))
+    #
+    #     hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}_ctr'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
 
     print("--- %s seconds before sc.stop()---" % (time.time() - start_time))
 
