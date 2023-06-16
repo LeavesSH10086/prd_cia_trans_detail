@@ -43,9 +43,9 @@ if __name__ == '__main__':
 
     main_table = hc.sql("""
     select * from
-    bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_2021
+    bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_2022
     where p_banner IN ('CTR', 'PTY')
-    and p_trans_dateid >='20210101'
+    and p_trans_dateid >='20220101'
     """)
 
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail'
