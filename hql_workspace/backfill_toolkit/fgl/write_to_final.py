@@ -45,7 +45,7 @@ if __name__ == '__main__':
     select * from
     bw_customer_analytics2.ay_test_product_issuance_fgl_mks 
     where p_banner IN ('SPC', 'ATM', 'PHL')
-    and p_trans_dateid >='20210101'
+    and p_trans_dateid >='20230101'
     """)
 
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail'
@@ -59,4 +59,5 @@ if __name__ == '__main__':
      )
 
 
+# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/fgl/write_to_final.py
 # spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/fgl/write_to_final.py

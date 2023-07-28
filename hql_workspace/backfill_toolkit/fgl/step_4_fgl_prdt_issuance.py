@@ -1356,18 +1356,6 @@ class BuildTransactionSku:
             print('++++++ Trigger Auditworks + CSS')
             print('++++++ Trigger Auditworks date range: ' + self.last_batch_dt + '-- ' + self.adtwks_end_dt)
             print('++++++ Trigger CSS date range: ' + self.css_start_dt + '-- ' + self.new_batch_dt)
-            ### Removed for high issuance:
-            # fgl_auditworks = (self.fgl_pos_detail(end_dt=self.adtwks_end_dt)
-            #                   .withColumn('dt', to_date(col('transaction_date')))
-            #                   .withColumn('total_sales',
-            #                               when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
-            #                                    round(sum(col('sales')).over(w), 2))
-            #                               .otherwise(lit(0)))
-            #                   .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
-            #                               .otherwise(round((col('sales') / col('total_sales')), 6))
-            #                               )
-            #                   .drop('total_sales')
-            #                   )
 
             fgl_auditworks_purchase = (self.fgl_pos_detail(end_dt=self.adtwks_end_dt)
                                        .filter(col('exchange_flag') == False)
@@ -1395,18 +1383,6 @@ class BuildTransactionSku:
                                        .drop('total_sales')
                                        )
             fgl_auditworks = fgl_auditworks_purchase.unionByName(fgl_auditworks_exchange)
-
-            # fgl_css = (self.css_fgl_pos_detail(self.css_start_dt)
-            #            .withColumn('dt', to_date(col('transaction_date')))
-            #            .withColumn('total_sales',
-            #                        when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
-            #                             round(sum(col('sales')).over(w), 2))
-            #                        .otherwise(lit(0)))
-            #            .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
-            #                        .otherwise(round((col('sales') / col('total_sales')), 6))
-            #                        )
-            #            .drop('total_sales')
-            #            )
 
             fgl_css_purchase = (self.css_fgl_pos_detail(self.css_start_dt)
                                 .filter(col('exchange_flag') == False)
@@ -1444,42 +1420,31 @@ class BuildTransactionSku:
             print('+++++ Trigger CSS Only')
             print('+++++ Trigger CSS date range: ' + self.last_batch_dt + '-- ' + self.new_batch_dt)
 
-            # fgl = (self.css_fgl_pos_detail(self.last_batch_dt)
-            #        .withColumn('dt', to_date(col('transaction_date')))
-            #        .withColumn('total_sales',
-            #                    when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
-            #                         round(sum(col('sales')).over(w), 2))
-            #                    .otherwise(lit(0)))
-            #        .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
-            #                    .otherwise(round((col('sales') / col('total_sales')), 6))
-            #                    )
-            #        .drop('total_sales')
-            #        )
-            fgl_purchase = (self.css_fgl_pos_detail(self.css_start_dt)
-                                .filter(col('exchange_flag') == False)
-                                .withColumn('dt', to_date(col('transaction_date')))
-                                .withColumn('total_sales',
-                                            when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
-                                                 round(sum(col('sales')).over(w), 2))
-                                            .otherwise(lit(0)))
-                                .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
-                                            .otherwise(round((col('sales') / col('total_sales')), 6))
-                                            )
-                                .drop('total_sales')
-                                )
+            fgl_purchase = (self.css_fgl_pos_detail(self.last_batch_dt)
+                            .filter(col('exchange_flag') == False)
+                            .withColumn('dt', to_date(col('transaction_date')))
+                            .withColumn('total_sales',
+                                        when((abs(round(sum(col('sales')).over(w), 2)) > lit(0.01)),
+                                             round(sum(col('sales')).over(w), 2))
+                                        .otherwise(lit(0)))
+                            .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+                                        .otherwise(round((col('sales') / col('total_sales')), 6))
+                                        )
+                            .drop('total_sales')
+                            )
 
-            fgl_exchange = (self.css_fgl_pos_detail(self.css_start_dt)
-                                .filter(col('exchange_flag') == True)
-                                .withColumn('dt', to_date(col('transaction_date')))
-                                .withColumn('total_sales',
-                                            when((abs(round(sum(col('exchange_sales')).over(w), 2)) > lit(0.01)),
-                                                 round(sum(col('exchange_sales')).over(w), 2))
-                                            .otherwise(lit(0)))
-                                .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
-                                            .otherwise(round((col('exchange_sales') / col('total_sales')), 6))
-                                            )
-                                .drop('total_sales')
-                                )
+            fgl_exchange = (self.css_fgl_pos_detail(self.last_batch_dt)
+                            .filter(col('exchange_flag') == True)
+                            .withColumn('dt', to_date(col('transaction_date')))
+                            .withColumn('total_sales',
+                                        when((abs(round(sum(col('exchange_sales')).over(w), 2)) > lit(0.01)),
+                                             round(sum(col('exchange_sales')).over(w), 2))
+                                        .otherwise(lit(0)))
+                            .withColumn('weight', when((col('total_sales') == lit(0)), lit(0))
+                                        .otherwise(round((col('exchange_sales') / col('total_sales')), 6))
+                                        )
+                            .drop('total_sales')
+                            )
 
             fgl = fgl_purchase.unionByName(fgl_exchange)
 
@@ -1740,8 +1705,8 @@ if __name__ == '__main__':
     ################################################################################################################
     # Write test table End
     ################################################################################################################
-
-    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+    #
+    # dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
 
     # if load_type == 'O':
     #     suffix = ''
