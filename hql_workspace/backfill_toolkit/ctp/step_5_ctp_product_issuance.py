@@ -1,5 +1,5 @@
 """
-spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctp/step_5_ctp_product_issuance.py O 20230622000000 30 300
+spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctp/step_5_ctp_product_issuance.py O 20220101000000 30 300
 
 """
 # import constants
@@ -1128,7 +1128,7 @@ if __name__ == '__main__':
      .write.mode('overwrite')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctp_2021'))
+     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctp_2022'))
     ## drop table bw_customer_analytics_preprod.ay_cia_txn_detail_ctp_2021
     ## hdfs dfs -rm -r hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/ay_cia_txn_detail_ctp_2021
 

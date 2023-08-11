@@ -38,7 +38,7 @@ class CiaTransDetailConfig(object):
 
     # step_3_ctr_product_issuance.py loyalty input
     STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
-
+    TMP_CTR_POS_DETAIL = 'bw_customer_analytics2.prd_ctr_pos_detail'
     #####################################################################################
     # step_4_other_banner_product_issuance.py output
     # TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'

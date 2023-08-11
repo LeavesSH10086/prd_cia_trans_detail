@@ -1003,7 +1003,7 @@ if __name__ == '__main__':
                       product_loyaltycurrency_earned double,
                       total_loyaltycurrency_earned double,
                       loyaltycurrency_redeemed double,
-                      costar_invoice_num string)
+                      costar_invoice_num  array<string>)
                     PARTITIONED BY (
                       p_trans_monthid string,
                       p_trans_dateid string)

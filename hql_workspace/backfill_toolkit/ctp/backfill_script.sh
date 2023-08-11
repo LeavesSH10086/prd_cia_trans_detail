@@ -1,0 +1,1 @@
+spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctp/step_5_ctp_product_issuance.py O 20220101000000 30 300
