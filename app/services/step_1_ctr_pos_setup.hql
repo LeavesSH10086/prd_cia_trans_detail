@@ -1,6 +1,6 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_1_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_DT=2023-01-01 --hivevar NEW_BATCH_DT=2023-08-15
+-- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_1_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-01-01 --hivevar NEW_BATCH_DT=2023-08-15
 ----------------------------------------------------------------------------------
 
 drop table if exists ${BW}.prd_ctr_pos_detail;
@@ -51,7 +51,7 @@ with main_t as (
     as rn
 
     from eim_encrypted.base_ctr_sales_fct a
-    where transaction_date between '${BATCH_START_DT}' and '${NEW_BATCH_DT}'
+    where transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
 
     group by
     store_num,
@@ -99,7 +99,7 @@ detail_list as (
     collect_set(trim(b.automotive_invoice_num)) as costar_invoice_num
 
     from eim_encrypted.base_ctr_sales_item_fct b
-    where transaction_date between '${BATCH_START_DT}' and '${NEW_BATCH_DT}'
+    where transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
     and trim(automotive_invoice_num) <> ''
     group by b.store_num,
     b.transaction_date,
@@ -283,7 +283,7 @@ agg_t as (
 
     from
     eim_encrypted.base_ctr_sales_item_fct b
-    where b.transaction_date between '${BATCH_START_DT}' and '${NEW_BATCH_DT}'
+    where b.transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
     group by
         b.transaction_date,
         b.store_num,
@@ -303,8 +303,8 @@ agg_t as (
     and a.cashier_num = b.cashier_num
     and a.cash_register_seq_num = b.cash_register_seq_num
 
-    where a.transaction_date between '${BATCH_START_DT}' and '${NEW_BATCH_DT}'
-    and b.transaction_date between '${BATCH_START_DT}' and '${NEW_BATCH_DT}'
+    where a.transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+    and b.transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
     and b.item_actual_selling_price_amt !=0
     and a.rn = 1
 
@@ -495,4 +495,4 @@ case when check_flag='N' then 0
 else sales end as exchange_sales
 from stg_t;
 
--- beeline -f /home/kanika.deepakparikh/workstation/dev/prd_cia_trans_detail/hql_workspace/ctr_pos_replace/ctr_eimv2.hql --hivevar BATCH_START_DT=2022-12-01 --hivevar NEW_BATCH_DT=2022-12-31
+-- beeline -f /home/kanika.deepakparikh/workstation/dev/prd_cia_trans_detail/hql_workspace/ctr_pos_replace/ctr_eimv2.hql --hivevar LAST_BATCH_DT=2022-12-01 --hivevar NEW_BATCH_DT=2022-12-31
