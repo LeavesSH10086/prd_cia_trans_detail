@@ -1,6 +1,6 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_1_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_DT=2023-07-06 --hivevar NEW_BATCH_DT=2023-08-10
+-- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_1_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_DT=2023-07-07 --hivevar NEW_BATCH_DT=2023-08-12
 ----------------------------------------------------------------------------------
 
 drop table if exists ${BW}.prd_ctr_pos_detail;

@@ -217,8 +217,6 @@ class BuildTransactionSku:
             check_flag,
             transaction_date,
             transaction_time,
-            transmit_time,
-            transmit_date,
             check_array,
             exchange_flag,
             exchange_sales
