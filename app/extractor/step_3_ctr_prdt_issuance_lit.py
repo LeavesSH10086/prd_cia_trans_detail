@@ -107,22 +107,49 @@ class BuildTransactionSku:
         ##### [20220915 Brand Offers]##################################################
         :return: ctr_product_current_dim which contains product hierarchy in data frame
         """
+        # added new logic for product to add ctr sales adjusted product numbers
         product = (hc.sql("""
-        select distinct cast(product_num as bigint) as product_number,
-        digital_product_p_cd as digital_product_p_code,
-        merch_division_cd as DIVISION_CD,
-        merch_lob_cd as LOB_CD,
-        'N/A' as SUB_LOB_CD,
-        merch_bus_cat_cd as CATEGORY_CD,
-        merch_subcat_cd as SUBCATEGORY_CD,
-        merch_hierarchy_fineline_cd as FINELINE_CD,
-        brand_nm as BRAND_NAME,
-        sub_brand_nm as SUB_BRAND_NAME,
-        upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
-        from eim_unencrypted.base_ctr_product_current_dim
-        where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP')
-        and product_num_source_cd in ('IMS','MDM')
-        """))
+                       select distinct cast(product_num as bigint) as product_number,
+                       digital_product_p_cd as digital_product_p_code,
+                       merch_division_cd as DIVISION_CD,
+                       merch_lob_cd as LOB_CD,
+                       'N/A' as SUB_LOB_CD,
+                       merch_bus_cat_cd as CATEGORY_CD,
+                       merch_subcat_cd as SUBCATEGORY_CD,
+                       merch_hierarchy_fineline_cd as FINELINE_CD,
+                       brand_nm as BRAND_NAME,
+                       sub_brand_nm as SUB_BRAND_NAME,
+                       upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
+                       from eim_unencrypted.base_ctr_product_current_dim
+                       where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP')
+                       and product_num_source_cd in ('IMS','MDM')
+
+                       union all
+                       select cast('8980000' as bigint) as product_number ,
+                       NULL as digital_product_p_code,
+                       NULL as DIVISION_CD,
+                       NULL as LOB_CD,
+                       'N/A' as SUB_LOB_CD,
+                       NULL as CATEGORY_CD,
+                       NULL as SUBCATEGORY_CD,
+                       NULL as FINELINE_CD,
+                       'Adjusted purchase item' as BRAND_NAME,
+                       NULL as SUB_BRAND_NAME,
+                       NULL as BRAND_NAME_CLEAN 
+
+                       union all
+                       select cast('8980001' as bigint) as product_number ,
+                       NULL as digital_product_p_code,
+                       NULL as DIVISION_CD,
+                       NULL as LOB_CD,
+                       'N/A' as SUB_LOB_CD,
+                       NULL as CATEGORY_CD,
+                       NULL as SUBCATEGORY_CD,
+                       NULL as FINELINE_CD,
+                       'Adjusted return item' as BRAND_NAME,
+                       NULL as SUB_BRAND_NAME,
+                       NULL as BRAND_NAME_CLEAN
+                       """))
 
         return product
 
@@ -190,30 +217,32 @@ class BuildTransactionSku:
             check_flag,
             transaction_date,
             transaction_time,
-            transmit_time,
-            transmit_date,
             check_array,
             exchange_flag,
             exchange_sales
-            from bw_customer_analytics2.prd_ctr_pos_detail
-            """.format(list=self.party_city_store))
+            from {tbl}
+                -- bw_customer_analytics2.prd_ctr_pos_detail
+                """.format(list=self.party_city_store, tbl=constants.TMP_CTR_POS_DETAIL))
                 .withColumn('lms_transaction_id',
-                            when((col('lms_id') == lit('0' * 28)),
-                                 concat(lpad(col('store_num'), 5, '0'),  # 5
-                                        col('transdate_str'),  # 6
-                                        col('op_num_len'),  # 1
-                                        col('operatorid'),  # 10
-                                        substring(col('cashier_num'), 1, 2),  # 2
-                                        col('cashier_register_seq_num'),  # 4
-                                        lit('CTRPOS'))  # just for distinguishing non loyalty transactions
+                            when((col('lms_id').isNull()),
+                                 concat(
+                                     lpad(col('store_num'), 5, '0'),  # 5
+                                     substring(regexp_replace(col('transaction_date'), '-', ''), 3, 8),  # 6
+                                     # col('transdate_str'),  # 6
+                                     col('op_num_len'),  # 1
+                                     col('operatorid'),  # 10
+                                     substring(col('cashier_num'), 1, 2),  # 2
+                                     col('cashier_register_seq_num'),  # 4
+                                     lit('CTRPOS')
+                                 )  # just for distinguishing non loyalty transactions
                                  )
                             .otherwise(col('lms_id')))
-                .withColumn('transaction_date', to_date(to_timestamp(col("transdate_str"), "yyMMdd")))
+                .withColumn('transaction_date', to_date(to_timestamp(col("transdate_str"), "yyyyMMdd")))
                 .filter(col('transaction_date') >= to_date(lit(self.last_batch_dt)))
                 .filter(col('transaction_date') <= to_date(lit(self.new_batch_dt)))
                 # .withColumn('p_banner', lit('CTR'))
                 .withColumn('p_banner', col('banner'))
-                .withColumn('p_trans_monthid', concat(lit('20'), col("transdate_str").substr(1, 4)))
+                .withColumn('p_trans_monthid', col("transdate_str").substr(1, 6))
                 .drop('transdate_str'))
 
         return ctr_pos_detail
@@ -958,7 +987,7 @@ if __name__ == '__main__':
     #  )
 
 
-    # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
+    # # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
     hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
 
     (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}_ctr
@@ -1021,4 +1050,4 @@ if __name__ == '__main__':
 
 # TEST PTY:
 # spark-submit --master yarn /home/yanwy.weiran//projects/prd_cia_trans_detail/app/extractor/demo_pty_step_3_ctr_product_issuance.py O 20210425000000 20 250
-#
+# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_3_ctr_prdt_issuance_lit.py O 20230706000000 50 350
