@@ -1,0 +1,17 @@
+
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202301',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202302',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202303',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202304',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202305',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202306',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202307',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202308',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202301',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202302',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202303',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202304',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202305',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202306',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202307',
+'/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202308'

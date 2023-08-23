@@ -967,7 +967,7 @@ if __name__ == '__main__':
      .write.mode('overwrite')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_2022'))
+     .saveAsTable('bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_2023'))
 
     # (ctr_product_issuance
     #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
@@ -1050,4 +1050,4 @@ if __name__ == '__main__':
 
 # TEST PTY:
 # spark-submit --master yarn /home/yanwy.weiran//projects/prd_cia_trans_detail/app/extractor/demo_pty_step_3_ctr_product_issuance.py O 20210425000000 20 250
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_3_ctr_prdt_issuance_lit.py O 20230706000000 50 350
+# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_3_ctr_prdt_issuance_lit.py O 20230101000000 50 350

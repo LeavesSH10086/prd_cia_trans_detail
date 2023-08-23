@@ -43,9 +43,9 @@ if __name__ == '__main__':
 
     main_table = hc.sql("""
     select * from
-    bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_2022
+    bw_customer_analytics_preprod.ay_cia_txn_detail_ctr_pty_2023
     where p_banner IN ('CTR', 'PTY')
-    and p_trans_dateid >='20220101'
+    and p_trans_dateid >='20230101'
     """)
 
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail'
@@ -59,4 +59,4 @@ if __name__ == '__main__':
      )
 
 
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr/write_to_final.py
+# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/write_to_final.py
