@@ -197,6 +197,7 @@ class BuildTransactionSku:
             loyalty_card_num,
             upc,
             store_num,
+            cast(trim(store_num) as int) as store_num_joinkey, --added to use correct join keys with store lookup table
             cashier_num,
             cashier_register_seq_num,
             transdate_str,
@@ -762,7 +763,7 @@ class BuildTransactionSku:
         ctr_cols = ctr.columns + ['store_name', 'store_province', 'store_city',
                                   'store_status', 'store_postal_code', 'store_fsa']
 
-        ctr_detail = (ctr.join(broadcast(store), ctr['store_num'] == store['storenum'], 'left')
+        ctr_detail = (ctr.join(broadcast(store), ctr['store_num_joinkey'] == store['storenum'], 'left')  # changed store_num joinkey
                       .select(ctr_cols)
                       .withColumn('dummy_product_number', lit(9999999))
                       .repartition(1200, ['lms_transaction_id', 'product_number',
@@ -1050,4 +1051,5 @@ if __name__ == '__main__':
 
 # TEST PTY:
 # spark-submit --master yarn /home/yanwy.weiran//projects/prd_cia_trans_detail/app/extractor/demo_pty_step_3_ctr_product_issuance.py O 20210425000000 20 250
+# hdfs dfs -rm -r hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/ay_cia_txn_detail_ctr_pty_2023
 # spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v2/step_3_ctr_prdt_issuance_lit.py O 20230101000000 50 350

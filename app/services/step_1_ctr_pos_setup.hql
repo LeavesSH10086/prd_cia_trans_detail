@@ -468,7 +468,7 @@ select
 lms_id,
 loyalty_card_num,
 upc,
-store_num,
+lpad(store_num,5,'0') as store_num,
 cashier_num,
 cash_register_seq_num as cashier_register_seq_num,
 transdate_str,
