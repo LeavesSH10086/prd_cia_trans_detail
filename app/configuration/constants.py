@@ -38,7 +38,7 @@ class CiaTransDetailConfig(object):
 
     # step_3_ctr_product_issuance.py loyalty input
     STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
-    TMP_CTR_POS_DETAIL = 'bw_customer_analytics2.prd_ctr_pos_detail'
+    # TMP_CTR_POS_DETAIL = 'bw_customer_analytics2.prd_ctr_pos_detail'
     #####################################################################################
     # step_4_other_banner_product_issuance.py output
     # TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'
@@ -84,7 +84,33 @@ class CiaTransDetailConfig(object):
 
     # step5_ctp_product_issuance.py loyalty input
     # STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
-    
+
+    #####################################################################################
+    #####################################################################################
+    #####################################################################################
+    # step_2a_ctfs_summary.py output
+    MARKS_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_marks_detail'
+    FGL_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_fgl_detail'
+    FGLF_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_fglf_detail'
+    CTP_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_ctp_detail'
+    CTR_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_ctr_detail'
+
+    ## step_2b_ctfs_stg_md5.hql output
+
+    MARKS_CTFS_STAGING = 'bw_customer_analytics2.prd_ctfs_stg_marks_detail'
+    FGL_CTFS_STAGING = 'bw_customer_analytics2.prd_ctfs_stg_fgl_detail'
+    FGLF_CTFS_STAGING = 'bw_customer_analytics2.prd_ctfs_stg_fglf_detail'
+    CTP_CTFS_STAGING = 'bw_customer_analytics2.prd_ctfs_stg_ctp_detail'
+    CTR_CTFS_STAGING = 'bw_customer_analytics2.prd_ctfs_stg_ctr_detail'
+
+    #####################################################################################
+    ## step 3 output
+    CTR_POS_STG_HASH = 'bw_customer_analytics2.prd_ctr_pos_detail_ctfs_hash_tokens'
+    FGL_AUDITWORKS_POS_STG_HASH = 'bw_customer_analytics2.prd_fgl_auditworks_pos_detail_ctfs_hash_tokens'
+    FGL_CSS_POS_STG_HASH = 'bw_customer_analytics2.prd_fgl_css_pos_detail_ctfs_hash_tokens'
+    MAKRS_POS_STG_HASH = 'bw_customer_analytics2.prd_marks_pos_detail_ctfs_hash_tokens'
+    FGLF_POS_STG_HASH = 'bw_customer_analytics2.prd_fglf_pos_detail_ctfs_hash_tokens'
+    CTP_POS_STG_HASH = 'bw_customer_analytics2.prd_ctp_pos_detail_ctfs_hash_tokens'
     
     #####################################################################################
     #####################################################################################
