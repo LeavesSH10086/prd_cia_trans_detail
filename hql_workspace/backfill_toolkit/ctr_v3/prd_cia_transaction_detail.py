@@ -16,7 +16,7 @@ NEW_BATCH_TS_1 = str((datetime.now() + timedelta(1)).strftime("%Y%m%d000000"))
 USER = str.lower(os.environ['USER'])
 HOME = os.environ['HOME']
 LOAD_TYPE = 'O'  # 'I' or 'D' for  initial or delta backfill
-_DELTA_DAYS = 35
+_DELTA_DAYS = 5
 # _DELTA_DAYS = 68
 
 def check_date(last_batch_dt):
