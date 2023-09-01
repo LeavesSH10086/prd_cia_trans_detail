@@ -1,16 +1,3 @@
-('6365741305493400',
-'6365741512204699',
-'6365741547609987',
-'6365741567859868',
-'6365741677638327',
-'6365741906449769',
-'6365742105817541',
-'6365742278187169',
-'6365742520679021',
-'6365742613888802',
-'6365742723495456',
-'6365747413374176',
-'6365742367969055')
 
 /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3
 
@@ -18,15 +5,18 @@ hdfs://prd/business-workspace/customer_analytics/database/
 hdfs://prd/business_workspace/encrypted/customer_analytics2/database/
 
 
-hdfs dfs -rm -r hdfs://prd/warehouse/tablespace/external/hive/bw_customer_analytics_preprod.db/ay_cia_txn_detail_ctr_pty_2022
+hdfs dfs -rm -r hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_ctr
+hdfs dfs -rm -r hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl
+hdfs dfs -rm -r hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_mks
+hdfs dfs -rm -r hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fglf
+hdfs dfs -rm -r hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_ctp
 
 
-
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2022-01-01 --hivevar NEW_BATCH_DT=2023-08-30
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2022-01-01 --hivevar NEW_BATCH_DT=2023-08-31
 beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1b_fgl_auditworks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20220331000000
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1c_fgl_css_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2023-08-30'
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1d_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2022-01-01 --hivevar NEW_BATCH_DT=2023-08-30
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1e_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20230830000000
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1c_fgl_css_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2023-08-31'
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1d_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2022-01-01 --hivevar NEW_BATCH_DT=2023-08-31
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1e_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20230831000000
 beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1f_ctp_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000
 
 
@@ -34,12 +24,12 @@ spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_
 beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_2b_ctfs_stg_md5.hql
 
 
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3a_ctr_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-30
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3a_ctr_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-31
 beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3b_fgl_auditworks_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2022-01-01 --hivevar NEW_BATCH_DT=2022-03-24
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3c_fgl_css_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-03-25 --hivevar END_DT=2023-08-30
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3d_mks_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-30
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3e_fglf_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-30
-beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3f_ctp_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-30
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3c_fgl_css_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-03-25 --hivevar END_DT=2023-08-31
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3d_mks_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-31
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3e_fglf_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-31
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3f_ctp_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2022-01-01 --hivevar END_DT=2023-08-31
 
 spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/extractor/step_4a_ctr_prdt_issuance.py O 20220101000000 50 350
 spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/extractor/step_4bc_fgl_prdt_issuance.py O 20220101000000 50 350
