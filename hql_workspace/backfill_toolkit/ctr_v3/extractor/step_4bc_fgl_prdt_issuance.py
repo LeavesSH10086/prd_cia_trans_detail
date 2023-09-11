@@ -786,7 +786,7 @@ class BuildTransactionSku:
 
         fgl_pos_detail = (hc.sql("""
         select pos.txn_type,
-            pos.banner,
+            pos.banner as store_banner,
             pos.store_num,
             pos.transaction_id,
             pos.pos_str,
