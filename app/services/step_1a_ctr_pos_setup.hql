@@ -121,7 +121,7 @@ store as (
     a.cash_register_seq_num,
 
     substr(regexp_replace(a.transaction_date,'-',''),1,10) as transdate_str,
-    length(substr(a.cashier_num,3,6)) as op_num_len,
+    length(cast(cast(substr(a.cashier_num,3,6) as int) as string)) as op_num_len,
     rpad(cast(cast(substr(a.cashier_num,3,6) as int) as string),10,'0') as operatorid,
 
     1939995 as product_number,
@@ -176,7 +176,7 @@ shop as (
     a.cash_register_seq_num,
 
     substr(regexp_replace(a.transaction_date,'-',''),1,10) as transdate_str,
-    length(substr(a.cashier_num,3,6)) as op_num_len,
+    length(cast(cast(substr(a.cashier_num,3,6) as int) as string)) as op_num_len,
     rpad(cast(cast(substr(a.cashier_num,3,6) as int) as string),10,'0') as operatorid,
 
     1939997 as product_number,
@@ -228,7 +228,7 @@ agg_t as (
     a.cash_register_seq_num,
 
     substr(regexp_replace(a.transaction_date,'-',''),1,10) as transdate_str,
-    length(substr(a.cashier_num,3,6)) as op_num_len,
+    length(cast(cast(substr(a.cashier_num,3,6) as int) as string)) as op_num_len,
     rpad(cast(cast(substr(a.cashier_num,3,6) as int) as string),10,'0') as operatorid,
 
     cast(b.receipt_product_num as bigint) as product_number,
