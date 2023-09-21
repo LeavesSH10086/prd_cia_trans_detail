@@ -554,7 +554,7 @@ class BuildTransactionSku:
                                 store['store_status'],
                                 store['store_postal_code'],
                                 store['store_fsa'],
-                                store["banner"],
+                                store["banner"].alias('store_banner'),
                                 col('str_storid')))
 
         return store_lookup
@@ -782,11 +782,11 @@ class BuildTransactionSku:
 
         store = self.other_store
 
-        fgl_store = store.filter(col('banner').isin(['SPC', 'ATM', 'PHL']))
+        fgl_store = store.filter(col('store_banner').isin(['SPC', 'ATM', 'PHL']))
 
         fgl_pos_detail = (hc.sql("""
         select pos.txn_type,
-            pos.banner as store_banner,
+            pos.banner,
             pos.store_num,
             pos.transaction_id,
             pos.pos_str,
@@ -868,12 +868,13 @@ class BuildTransactionSku:
                .join(broadcast(fgl_store), 'store_num', 'left')
                .withColumn('str_storid1', when(col('str_storid').isNotNull(), col('str_storid'))
                            .otherwise(col('store_num').cast(StringType())))
-               .withColumn('banner1', when(col('banner').isNotNull(), col('banner'))
-                           .when((col('banner').isNull() &
+               .withColumn('banner1', when(col('store_banner').isNotNull(), col('store_banner'))
+                           .when(col('banner').isNotNull(), col('banner'))
+                           .when((col('store_banner').isNull() &
                                   (col('store_num') == lit(494))), lit('SPC'))
-                           .when((col('banner').isNull() &
+                           .when((col('store_banner').isNull() &
                                   (col('store_num') == lit(484))), lit('ATM'))
-                           .when((col('banner').isNull() &
+                           .when((col('store_banner').isNull() &
                                   (col('store_num') == lit(6997))), lit('PHL'))
                            .otherwise(lit('SPC')))
                .withColumn('str_opid',

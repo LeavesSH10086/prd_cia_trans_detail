@@ -49,14 +49,22 @@ if __name__ == '__main__':
     main_table = hc.sql("""
     select * from bw_customer_analytics_preprod.prd_cia_transaction_detail 
     where p_trans_dateid >='20220101'
-    and p_banner in ('CTR', 'PTY')
+    and p_banner in ('ATF',
+    'BM',
+    'INT',
+    'SRF',
+    '__HIVE_DEFAULT_PARTITION__',
+    'EH',
+    'HOC',
+    'SEF')
     """)
 
     (main_table
      .write.mode('overwrite')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics_preprod.bk_cia_transaction_detail_20220101_20230831'))
+     .saveAsTable('bw_customer_analytics_preprod.bk_cia_transaction_detail_fglf_20220101_20230831'))
+    # .saveAsTable('bw_customer_analytics_preprod.bk_cia_transaction_detail_20220101_20230831'))
 
     # SHOW CREATE TABLE bw_customer_analytics_preprod.cia_transaction_summary
 # conda deactivate;
