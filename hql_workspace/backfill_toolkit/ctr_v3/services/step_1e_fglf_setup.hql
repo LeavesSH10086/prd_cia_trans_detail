@@ -2,7 +2,7 @@
 -- Test issuance:
 -- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1e_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20230726000000 --hivevar NEW_BATCH_TS=20230830000000
 ------------------------------------------------------------------------------------
-drop table ${BW}.prd_d_tmp_fglf_pos_detail;
+drop table if exists ${BW}.prd_d_tmp_fglf_pos_detail;
 
 create table ${BW}.prd_d_tmp_fglf_pos_detail as
 select
@@ -33,7 +33,7 @@ select
         terminal,
         channel
       from fgl_dynamics_encrypted_raw.retailtransactioninfocodetrans
-        where partition_batch_ts >= ${BATCH_START_TS}
+        where partition_batch_ts BETWEEN  ${BATCH_START_TS} AND  ${NEW_BATCH_TS}
         -- and type = 2
         and lower(infocodeid) = 'ly' and lower(dataareaid) = 'fgls'
 
@@ -51,7 +51,7 @@ select
                 cast(netamount as double) asc
             ) as dedup
         from fgl_dynamics_encrypted_raw.retailtransactionsalestrans
-        where partition_batch_ts >= ${BATCH_START_TS}
+        where partition_batch_ts BETWEEN  ${BATCH_START_TS} AND  ${NEW_BATCH_TS}
 
          )b
     on a.transactionid = b.transactionid
