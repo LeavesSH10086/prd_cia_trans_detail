@@ -100,7 +100,7 @@ from
 where
     p_banner = 'CTR'
     and
-    p_trans_dateid between '20230101' and '20230111'
+    p_trans_dateid between '20230101' and '20231011'
 group by
     p_trans_dateid,
     lms_transaction_id
