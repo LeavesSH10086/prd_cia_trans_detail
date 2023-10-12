@@ -4,10 +4,9 @@
 ------------------------------------------------------------------------------------------------------------
 
 
-drop table if exists bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1;
+drop table if exists bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_lctp;
 
-create table bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1 as
-with lctp as (
+create table bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_lctp as
 select p_trans_dateid, lms_transaction_id, omc_final_flag, lms_transaction_hash_ctfs_col from
     (select DISTINCT
     p_trans_dateid,  lms_transaction_id, lms_transaction_hash_ctfs,
@@ -31,15 +30,22 @@ select p_trans_dateid, lms_transaction_id, omc_final_flag, lms_transaction_hash_
         p_trans_dateid between '20230101' and '20231011'
     ) a
 lateral view explode(lms_transaction_hash_ctfs) b as lms_transaction_hash_ctfs_col
-),
+;
 
-ctfs as (
+drop table if exists bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_ctfs;
+
+create table bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_ctfs as
+
 select DISTINCT ctfs_trans_dt, bin_num as bin_num_col, lms_transaction_hash_ctfs_col
 from bw_customer_analytics2.prd_ctfs_stg_ctr_detail
 lateral view explode(lms_transaction_hash_ctfs) a as lms_transaction_hash_ctfs_col
 -- lateral view explode(bin_num) b as bin_num_col
-),
+;
 
+
+drop table if exists bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1;
+
+create table bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1 as with
 stg as (
 select
  lctp.p_trans_dateid,
@@ -51,9 +57,9 @@ select
  when array_contains(ctfs.bin_num_col, '549440') then 'Y'
  when array_contains(ctfs.bin_num_col, '515531') then 'Y'
  when array_contains(ctfs.bin_num_col, '515515') then 'Y' else 'N' end as mp_flag
-from lctp
+from bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_lctp as lctp
 left join
-ctfs
+bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_ctfs as ctfs
 where
     lctp.lms_transaction_hash_ctfs_col = ctfs.lms_transaction_hash_ctfs_col
 and
@@ -88,8 +94,7 @@ with sales_fct as (
 select
     p_trans_dateid,
     lms_transaction_id,
-sum(pos_sales) as total_sales.
-
+sum(pos_sales) as total_sales
 from
     bw_customer_analytics_preprod.prd_cia_transaction_summary
 where
@@ -126,18 +131,20 @@ b.total_OMC_Moblie_paid_sales
 from
 (select
 substr(p_trans_dateid, 1, 6) as P_MONTH,
-count(distinct lms_transaction_id) as total_OMC_Moblie_paid_txn,
-sum(total_sales) as total_OMC_Moblie_paid_sales
+count(distinct lms_transaction_id) as total_OMC_paid_txn,
+sum(total_sales) as total_OMC_paid_sales
 from stg
-where omc_final_flag = 'Y') as a
+where omc_final_flag = 'Y'
+    group by substr(p_trans_dateid, 1, 6) ) as a
 left join
 
 (select
 substr(p_trans_dateid, 1, 6) as P_MONTH,
-count(distinct lms_transaction_id) as total_OMC_paid_txn,
-sum(total_sales) as total_OMC_paid_sales
+count(distinct lms_transaction_id) as total_OMC_Moblie_paid_txn,
+sum(total_sales) as total_OMC_Moblie_paid_sales
 from stg
-where omc_final_flag = 'Y' and mp_final_flag = 'Y' ) as b
+where omc_final_flag = 'Y' and mp_final_flag = 'Y'
+    group by substr(p_trans_dateid, 1, 6) ) as b
 on a. P_MONTH = b.P_MONTH
 
 
