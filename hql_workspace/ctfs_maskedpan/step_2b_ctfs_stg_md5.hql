@@ -14,6 +14,7 @@ with base as (
                 cia_store_num,
                 tender_details_col,
                 tokens_col,
+                bin_num_col,
                 cashier_str,
                 ctfs_register_id,
                 hybris_order_nbr,
@@ -31,6 +32,7 @@ with base as (
                   cia_store_num,
                   tender_details,
                   tokens,
+                  bin_num,
                   cast(cast(substr(ctfs_cashier_id, -4, 4) as int) as string) as cashier_str,
                   ctfs_register_id,
                   case when hybris_order_nbr is not null then lpad(cast(hybris_order_nbr as string), 13, '0')
@@ -46,6 +48,7 @@ with base as (
                  ) t
         LATERAL VIEW explode(tender_details) a AS tender_details_col
         LATERAL VIEW explode(tokens) b AS tokens_col
+        LATERAL VIEW explode(bin_num) c AS bin_num_col
 )
 
 select ctfs_banner,
@@ -58,6 +61,7 @@ select ctfs_banner,
       collect_set(tender_details_col) as tender_details,
       isf_flag,
       collect_set(tokens_col) as tokens,
+      collect_set(bin_num_col) as bin_num,
       collect_set(lms_transaction_hash_ctfs) as lms_transaction_hash_ctfs
 from base
 group by

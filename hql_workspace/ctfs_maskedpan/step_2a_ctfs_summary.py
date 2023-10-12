@@ -1,6 +1,6 @@
 """
 TEST:
-spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/extractor/step_2a_ctfs_summary.py 20230820000000 False 35 250
+spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/ctfs_maskedpan/step_2a_ctfs_summary.py 20230101000000 False 25 250
 
 """
 import sys, os
@@ -591,6 +591,8 @@ class BuildCTRCarTransSummary:
                                                 cast(cast(substr(trim(retrieval_reference_nr), 9, 4) as int) as string) as ctfs_register_id,
                                                 cast(cast(substr(trim(retrieval_reference_nr), 1, 8) as bigint) as string) as ctfs_cashier_id,
                                                 token,
+                                                maskedpan,
+                                                substr(maskedpan, 1, 6) as bin_no,
                                                 cust_id as ctfs_cust_id,
                                                 acct_id as ctfs_acct_id,
                                                 cast(hybris_order_nbr as string) as hybris_order_nbr,
@@ -624,12 +626,13 @@ class BuildCTRCarTransSummary:
                            )
                            )
                .select('ctfs_banner', 'ctfs_trans_dt', 'cia_store_num', 'retrieval_reference_nr', 'ctfs_cashier_id',
-                       'ctfs_register_id', 'hybris_order_nbr', 'tender_detail', 'ISF_flag', 'token')
+                       'ctfs_register_id', 'hybris_order_nbr', 'tender_detail', 'ISF_flag', 'token', 'bin_no')
                .groupBy('ctfs_banner', 'ctfs_trans_dt', 'cia_store_num', 'retrieval_reference_nr', 'ctfs_cashier_id',
                         'ctfs_register_id', 'hybris_order_nbr')
                .agg(collect_list('tender_detail').alias('tender_details'),
                     max('ISF_flag').alias('ISF_flag'),
-                    collect_set('token').alias('tokens')
+                    collect_set('token').alias('tokens'),
+                    collect_set('bin_no').alias('bin_num')
                     )
                )
 
@@ -690,61 +693,61 @@ if __name__ == '__main__':
 
     constants = CiaTransDetailConfig()
 
-    dbname, tblname = constants.MARKS_CTFS_SUMMARY.split('.')
-    grp_totals_marks_df = BuildMarksCarTransSummary(last_batch_ts).marks_car_trans()
-
-    (grp_totals_marks_df
-     .repartition(150)
-     .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_marks_detail")
-     .mode('overwrite')
-     .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.MARKS_CTFS_SUMMARY))
-
-    print("*" * 80)
-    print("*starting FGL CTFS summary")
-    print("*" * 80)
-
-    dbname, tblname = constants.FGL_CTFS_SUMMARY.split('.')
-    grp_totals_fgl_df = BuildFGLCarTransSummary(last_batch_ts).fgl_car_trans()
-
-    (grp_totals_fgl_df
-     .repartition(150)
-     .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_fgl_detail")
-     .mode('overwrite')
-     .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.FGL_CTFS_SUMMARY))
-
-    print("*" * 80)
-    print("*starting FGL Franchise CTFS summary")
-    print("*" * 80)
-
-    dbname, tblname = constants.FGLF_CTFS_SUMMARY.split('.')
-    grp_totals_fglf_df = BuildFGLFranchiseCarTransSummary(initial_load, last_batch_ts).fglf_car_trans()
-
-    (grp_totals_fglf_df
-     .repartition(150)
-     .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_fglf_detail")
-     .mode('overwrite')
-     .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.FGLF_CTFS_SUMMARY))
-
-    print("*" * 80)
-    print("*starting CTP CTFS summary")
-    print("*" * 80)
-
-    dbname, tblname = constants.CTP_CTFS_SUMMARY.split('.')
-    grp_totals_ctp_df = BuildCTPCarTransSummary(last_batch_ts).ctp_car_trans()
-
-    (grp_totals_ctp_df
-     .repartition(150)
-     .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_ctp_detail")
-     .mode('overwrite')
-     .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.CTP_CTFS_SUMMARY))
+    # dbname, tblname = constants.MARKS_CTFS_SUMMARY.split('.')
+    # grp_totals_marks_df = BuildMarksCarTransSummary(last_batch_ts).marks_car_trans()
+    #
+    # (grp_totals_marks_df
+    #  .repartition(150)
+    #  .write
+    #  .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_marks_detail")
+    #  .mode('overwrite')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .saveAsTable(constants.MARKS_CTFS_SUMMARY))
+    #
+    # print("*" * 80)
+    # print("*starting FGL CTFS summary")
+    # print("*" * 80)
+    #
+    # dbname, tblname = constants.FGL_CTFS_SUMMARY.split('.')
+    # grp_totals_fgl_df = BuildFGLCarTransSummary(last_batch_ts).fgl_car_trans()
+    #
+    # (grp_totals_fgl_df
+    #  .repartition(150)
+    #  .write
+    #  .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_fgl_detail")
+    #  .mode('overwrite')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .saveAsTable(constants.FGL_CTFS_SUMMARY))
+    #
+    # print("*" * 80)
+    # print("*starting FGL Franchise CTFS summary")
+    # print("*" * 80)
+    #
+    # dbname, tblname = constants.FGLF_CTFS_SUMMARY.split('.')
+    # grp_totals_fglf_df = BuildFGLFranchiseCarTransSummary(initial_load, last_batch_ts).fglf_car_trans()
+    #
+    # (grp_totals_fglf_df
+    #  .repartition(150)
+    #  .write
+    #  .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_fglf_detail")
+    #  .mode('overwrite')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .saveAsTable(constants.FGLF_CTFS_SUMMARY))
+    #
+    # print("*" * 80)
+    # print("*starting CTP CTFS summary")
+    # print("*" * 80)
+    #
+    # dbname, tblname = constants.CTP_CTFS_SUMMARY.split('.')
+    # grp_totals_ctp_df = BuildCTPCarTransSummary(last_batch_ts).ctp_car_trans()
+    #
+    # (grp_totals_ctp_df
+    #  .repartition(150)
+    #  .write
+    #  .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_ctp_detail")
+    #  .mode('overwrite')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .saveAsTable(constants.CTP_CTFS_SUMMARY))
 
     print("*" * 80)
     print("*starting CTR CTFS summary")
