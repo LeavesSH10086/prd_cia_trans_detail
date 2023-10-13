@@ -32,6 +32,8 @@ select
         a.cost,
         a.deal_num,
         a.deal_year,
+        a.national_deal_num,
+        a.national_deal_year,
         a.ecomm_order_id,
         a.order_cancel_ind,
         a.costar_invoice_num,
@@ -72,7 +74,7 @@ select
     transaction_unit_price_amt,
     price,
     cost,
-    deal_num,deal_year,
+    deal_num,deal_year,national_deal_num,national_deal_year,
     ecomm_order_id,
     order_cancel_ind,
     costar_invoice_num,
@@ -114,7 +116,7 @@ from
     transaction_unit_price_amt,
     price,
     cost,
-    deal_num,deal_year,
+    deal_num,deal_year,national_deal_num,national_deal_year,
     ecomm_order_id,
     order_cancel_ind,
     costar_invoice_num,
@@ -133,7 +135,7 @@ from
     ecomm_order_id_str,
     banner
 from pos
-where ecomm_order_id_str is null and 
+where ecomm_order_id_str is null and
 transaction_date between '${START_DT}' and '${END_DT}') pos_non_ecomm
 left join
 (select
@@ -176,7 +178,7 @@ select
     transaction_unit_price_amt,
     price,
     cost,
-    deal_num,deal_year,
+    deal_num,deal_year,national_deal_num,national_deal_year,
     ecomm_order_id,
     order_cancel_ind,
     costar_invoice_num,
@@ -218,7 +220,7 @@ from
     transaction_unit_price_amt,
     price,
     cost,
-    deal_num,deal_year,
+    deal_num,deal_year,national_deal_num,national_deal_year,
     ecomm_order_id,
     order_cancel_ind,
     costar_invoice_num,
@@ -277,7 +279,7 @@ select
     transaction_unit_price_amt,
     price,
     cost,
-    deal_num,deal_year,
+    deal_num,deal_year,national_deal_num,national_deal_year,
     ecomm_order_id,
     order_cancel_ind,
     costar_invoice_num,
@@ -320,7 +322,7 @@ select
     transaction_unit_price_amt,
     price,
     cost,
-    deal_num,deal_year,
+    deal_num,deal_year,national_deal_num,national_deal_year,
     ecomm_order_id,
     order_cancel_ind,
     costar_invoice_num,
@@ -365,7 +367,7 @@ select
     transaction_unit_price_amt,
     price,
     cost,
-    deal_num,deal_year,
+    deal_num,deal_year,national_deal_num,national_deal_year,
     ecomm_order_id,
     order_cancel_ind,
     costar_invoice_num,

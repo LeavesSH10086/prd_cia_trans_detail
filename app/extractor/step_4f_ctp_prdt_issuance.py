@@ -158,6 +158,8 @@ class BuildTransactionSku:
                          col('cost').cast(DoubleType()),
                          col('deal_num').cast(StringType()),
                          col('deal_year').cast(StringType()),
+                         lit(None).cast(StringType()).alias('national_deal_num'),
+                         lit(None).cast(StringType()).alias('national_deal_year'),
                          col('ecomm_order_id').cast(StringType()),
                          col('order_cancel_ind').cast(StringType()),
                          col('ecomm_flag').cast(StringType()),

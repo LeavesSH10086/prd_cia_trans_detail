@@ -1013,6 +1013,8 @@ if __name__ == '__main__':
     #                   cost double,
     #                   deal_num string,
     #                   deal_year string,
+    #                   national_deal_num string,
+    #                   national_deal_year string,
     #                   ecomm_order_id string,
     #                   order_cancel_ind string,
     #                   ecomm_flag string,
