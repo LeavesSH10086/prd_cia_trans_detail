@@ -7,9 +7,9 @@
 drop table if exists bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_lctp;
 
 create table bw_customer_analytics2.ay_yl_adhoc_mobile_payment_check_2023_v1_lctp as
-select p_trans_dateid, lms_transaction_id, omc_final_flag, lms_transaction_hash_ctfs_col from
+select p_trans_dateid, lms_transaction_id, customerid, cardnumber, omc_final_flag, lms_transaction_hash_ctfs_col from
     (select DISTINCT
-    p_trans_dateid,  lms_transaction_id, lms_transaction_hash_ctfs,
+    p_trans_dateid,  lms_transaction_id, customerid, cardnumber, lms_transaction_hash_ctfs,
     case when (omc_flag = 'Y') then 'Y'
         when (tender_details[0]['ctfs_tender_type'] in
         ('Options Low Limit', 'Options Gold Mastercard',
@@ -50,6 +50,8 @@ stg as (
 select
  lctp.p_trans_dateid,
  lctp.lms_transaction_id,
+ lctp.customerid,
+ lctp.cardnumber,
  lctp.omc_final_flag,
  lctp.lms_transaction_hash_ctfs_col,
  ctfs.bin_num_col,
@@ -70,13 +72,15 @@ and
 select
 p_trans_dateid,
 lms_transaction_id,
+customerid,
+cardnumber,
 omc_final_flag,
 collect_set(lms_transaction_hash_ctfs_col) as lms_transaction_hash,
 collect_set(bin_num_col) as bin_list,
 collect_set(mp_flag) as mp_stg_flag
 from stg
 group by p_trans_dateid,
-lms_transaction_id,
+lms_transaction_id, customerid, cardnumber,
 omc_final_flag;
 
 -- mp_flag bin_num -- ('549440', '515531', '515515') -- mp_flag = 'Y' other wise --> 'N'
@@ -110,7 +114,7 @@ group by
 stg as (
 select
 a.p_trans_dateid,
-a.lms_transaction_id,
+a.lms_transaction_id,a.customerid,a.cardnumber,
 a.omc_final_flag,
 case when array_contains(a.mp_stg_flag, 'Y') then 'Y' else 'N' end as mp_final_flag,
 b.total_sales
@@ -125,13 +129,19 @@ and a.lms_transaction_id = b.lms_transaction_id
 select
 a.P_MONTH,
 a.total_OMC_paid_txn,
+a.total_OMC_paid_customerid,
+a.total_OMC_paid_cardnumber,
 a.total_OMC_paid_sales,
 b.total_OMC_Moblie_paid_txn,
+b.total_OMC_Moblie_paid_customerid,
+b.total_OMC_Moblie_paid_cardnumber,
 b.total_OMC_Moblie_paid_sales
 from
 (select
 substr(p_trans_dateid, 1, 6) as P_MONTH,
 count(distinct lms_transaction_id) as total_OMC_paid_txn,
+count(distinct customerid) as total_OMC_paid_customerid,
+count(distinct cardnumber) as total_OMC_paid_cardnumber,
 sum(total_sales) as total_OMC_paid_sales
 from stg
 where omc_final_flag = 'Y'
@@ -141,6 +151,8 @@ left join
 (select
 substr(p_trans_dateid, 1, 6) as P_MONTH,
 count(distinct lms_transaction_id) as total_OMC_Moblie_paid_txn,
+count(distinct customerid) as total_OMC_Moblie_paid_customerid,
+count(distinct cardnumber) as total_OMC_Moblie_paid_cardnumber,
 sum(total_sales) as total_OMC_Moblie_paid_sales
 from stg
 where omc_final_flag = 'Y' and mp_final_flag = 'Y'

@@ -12,6 +12,8 @@ hdfs dfs -rm -r hdfs://prd/business_workspace/encrypted/customer_analytics2/data
 hdfs dfs -rm -r hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_ctp
 
 
+beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-09-08 --hivevar NEW_BATCH_DT=2023-10-13
+
 beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2019-01-01 --hivevar NEW_BATCH_DT=2021-12-31
 beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1b_fgl_auditworks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20190101000000 --hivevar NEW_BATCH_TS=20220331000000
 beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1c_fgl_css_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2022-03-25' --hivevar NEW_BATCH_DT='2023-12-31'
