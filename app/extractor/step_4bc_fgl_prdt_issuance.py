@@ -701,7 +701,14 @@ class BuildTransactionSku:
                     main.exchange_flag,
                     main.exchange_sales,
                     main.tokens,
-                    main.lms_transaction_hash_ctfs          
+                    main.lms_transaction_hash_ctfs,
+                    
+                    main.gift_card_redeem_flag,
+                    main.gift_card_redeem_details,
+                    main.gift_card_purchase_flag,
+                    main.gift_card_purchase_details,
+                    main.coupon_flag,
+                    main.coupon_detail
             from  
             {tbl} as main 
             left join 
@@ -747,7 +754,13 @@ class BuildTransactionSku:
                 final.exchange_flag,
                 final.exchange_sales,
                 final.tokens,
-                final.lms_transaction_hash_ctfs
+                final.lms_transaction_hash_ctfs,
+                final.gift_card_redeem_flag,
+                final.gift_card_redeem_details,
+                final.gift_card_purchase_flag,
+                final.gift_card_purchase_details,
+                final.coupon_flag,
+                final.coupon_detail
                 from final
 
             """.format(tbl=constants.FGL_CSS_POS_STG_HASH,
@@ -1536,7 +1549,13 @@ class BuildTransactionSku:
                     'brand_name',
                     'sub_brand_name',
                     'tokens',
-                    'lms_transaction_hash_ctfs']
+                    'lms_transaction_hash_ctfs',
+                    'gift_card_redeem_flag',
+                    'gift_card_redeem_details',
+                    'gift_card_purchase_flag',
+                    'gift_card_purchase_details',
+                    'coupon_flag',
+                    'coupon_detail']
         # Need to redesign for product divison missing issue like: SPC4280010620220613000005003
         fgl = (fgl
                .join(fgl_product, fgl['upc_no'] == fgl_product['prd_upc'], 'left')
@@ -1741,20 +1760,20 @@ if __name__ == '__main__':
     ################################################################################################################
     # Write test table Start
     ################################################################################################################
-    # (product_issuance
-    #  .write
-    #  .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_fgl',
-    #               format='orc',
-    #               mode='overwrite',
-    #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
-    #  )
+    (product_issuance
+     .write
+     .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl',
+                  format='orc',
+                  mode='overwrite',
+                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
+    )
 
     # Checked & founded ...
 
     ################################################################################################################
     # Write test table End
     ################################################################################################################
-
+"""
     dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
 
     if load_type == 'O':
@@ -1777,7 +1796,7 @@ if __name__ == '__main__':
      .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
               .format(tblname=tblname.lower(), suf=suffix)))
 
-    print('IT GETS HERE')
+    print('IT GETS HERE')"""
     #
     # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
 
