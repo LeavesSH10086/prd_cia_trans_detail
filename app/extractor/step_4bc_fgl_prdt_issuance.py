@@ -1765,7 +1765,7 @@ if __name__ == '__main__':
      .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl',
                   format='orc',
                   mode='overwrite',
-                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
+                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl')
     )
 
     # Checked & founded ...
