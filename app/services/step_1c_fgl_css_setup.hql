@@ -3,9 +3,9 @@
 -- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1c_fgl_css_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2023-07-26' --hivevar NEW_BATCH_DT='2023-08-30'
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_css_pos_detail_tmp;
+drop table if exists ${BW}.hz_temp_gc_coupon_test;
 
-create table ${BW}.prd_css_pos_detail_tmp as
+create table ${BW}.hz_temp_gc_coupon_test as
 
 with txn as (
 select
@@ -489,9 +489,9 @@ on agg_item.transaction_id = coupon_info.transaction_id
 ----------------- Prepare for CIA -------------------------------
 --
 --
-drop view if exists ${BW}.prd_css_tmp_pos_detail_fgl;
+drop view if exists ${BW}.hz_temp_gc_coupon_view_test;
 
-create view ${BW}.prd_css_tmp_pos_detail_fgl as
+create view ${BW}.hz_temp_gc_coupon_view_test as
 with main_t as (
 select
 main.retail_store_number as store_num,
