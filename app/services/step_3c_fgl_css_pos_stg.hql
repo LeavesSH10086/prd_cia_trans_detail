@@ -2,9 +2,9 @@
 -- Test:
 -- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3c_fgl_css_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-08-20 --hivevar NEW_BATCH_DT=2023-08-29
 ----------------------------------------------------------------------------------
-drop table if exists ${BW}.prd_fgl_css_pos_detail_ctfs_hash_tokens;
+drop table if exists ${BW}.hz_temp_gc_coupon_ctfs_hash_tokens;
 
-create table ${BW}.prd_fgl_css_pos_detail_ctfs_hash_tokens
+create table ${BW}.hz_temp_gc_coupon_ctfs_hash_tokens
 as
 with fgl_banner_store_list as (
 select distinct banner_cd, store_num from bw_customer_analytics_preprod.prd_store_lookup
@@ -48,9 +48,15 @@ select
     pos.check_flag,
     pos.check_array,
     pos.exchange_flag,
-    pos.exchange_sales
+    pos.exchange_sales,
+    pos.gift_card_redeem_flag,
+    pos.gift_card_redeem_details,
+    pos.gift_card_purchase_flag,
+    pos.gift_card_purchase_details,
+    pos.coupon_flag,
+    pos.coupon_detail
 from
-    ${BW}.prd_css_tmp_pos_detail_fgl pos
+    ${BW}.hz_temp_gc_coupon_view_test pos
     --${BW}.ylu_css_tmp_pos_detail_fgl pos
 left join
 fgl_banner_store_list
@@ -95,6 +101,12 @@ select
     pos.check_array,
     pos.exchange_flag,
     pos.exchange_sales,
+    pos.gift_card_redeem_flag,
+    pos.gift_card_redeem_details,
+    pos.gift_card_purchase_flag,
+    pos.gift_card_purchase_details,
+    pos.coupon_flag,
+    pos.coupon_detail,
     --coalesce(fgl.tender_details, phl.tender_details) as tender_details,
     coalesce(fgl.tokens, phl.tokens) as tokens,
     coalesce(fgl.lms_transaction_hash_ctfs, phl.lms_transaction_hash_ctfs) as lms_transaction_hash_ctfs,
@@ -140,7 +152,13 @@ select
     check_flag,
     check_array,
     exchange_flag,
-    exchange_sales
+    exchange_sales,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail
 from pos_banner
 where banner in ('SPC', 'ATM','PHL') and store_num not in ('494', '484', '6997')
 and transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
@@ -231,6 +249,12 @@ select
     pos.check_array,
     pos.exchange_flag,
     pos.exchange_sales,
+    pos.gift_card_redeem_flag,
+    pos.gift_card_redeem_details,
+    pos.gift_card_purchase_flag,
+    pos.gift_card_purchase_details,
+    pos.coupon_flag,
+    pos.coupon_detail,
     --ctfs.tender_details,
     ctfs.tokens,
     ctfs.lms_transaction_hash_ctfs,
@@ -276,7 +300,13 @@ select
     check_flag,
     check_array,
     exchange_flag,
-    exchange_sales
+    exchange_sales,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail
 
 from pos_banner
 where ecomm_order_id is not null
@@ -347,6 +377,12 @@ select
     pos.check_array,
     pos.exchange_flag,
     pos.exchange_sales,
+    pos.gift_card_redeem_flag,
+    pos.gift_card_redeem_details,
+    pos.gift_card_purchase_flag,
+    pos.gift_card_purchase_details,
+    pos.coupon_flag,
+    pos.coupon_detail,
     --ctfs.tender_details,
     ctfs.tokens,
     ctfs.lms_transaction_hash_ctfs,
@@ -392,7 +428,13 @@ select
     check_flag,
     check_array,
     exchange_flag,
-    exchange_sales
+    exchange_sales,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail
 
 from pos_banner
 where ecomm_order_id is not null
@@ -471,7 +513,13 @@ select
     ctfs_tran_no_new,
     ctfs_trans_dt_new,
     ctfs_register_no_new,
-    hybris_order_nbr
+    hybris_order_nbr,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail
 from non_ecomm
 union all
 select
@@ -519,7 +567,13 @@ select
     ctfs_tran_no_new,
     ctfs_trans_dt_new,
     ctfs_register_no_new,
-    hybris_order_nbr
+    hybris_order_nbr,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail
 from ecomm_initial
 union all
 select
@@ -567,7 +621,13 @@ select
     ctfs_tran_no_new,
     ctfs_trans_dt_new,
     ctfs_register_no_new,
-    hybris_order_nbr
+    hybris_order_nbr,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail
 from ecomm_return
 )
 
@@ -616,6 +676,12 @@ select
     ctfs_tran_no_new,
     ctfs_trans_dt_new,
     ctfs_register_no_new,
-    hybris_order_nbr
+    hybris_order_nbr,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail
 from final
 ;
