@@ -317,6 +317,87 @@ ecom_org as (
     ecom.transaction_date
     ) as ecom
     on rt.original_transaction_id = ecom.transaction_id
+),
+
+gift_redeem_details as (
+    select 
+        transaction_date,
+        transaction_id,
+        max(gift_card_redeem_flag) as gift_card_redeem_flag,
+        collect_list(gift_card_redeem_detail) as gift_card_redeem_details
+    from
+        (
+        select
+            gift.transaction_date,
+            tender.transaction_id,
+            case
+                when tender.tender_code = "GIFT_CARD" then "Y"
+                else "N"
+            end as gift_card_redeem_flag, 
+            case 
+                when tender.tender_code = "GIFT_CARD" then 
+                    map(
+                        "tender_uid", gift.tender_transaction_uid,
+                        "amount_spent", cast(tender.tender_amount as decimal(5, 2)),
+                        "remaining_balance", cast(gift.remaining_balance as decimal(5, 2)),
+--                      "authorization_num", gift.authorization_code,
+                        "card_entry_method", gift.card_entry_method_type
+                    )
+            end as gift_card_redeem_detail
+        from 
+            (
+            select tender_transaction_uid, transaction_date, authorization_code, remaining_balance, card_entry_method_type
+            from fgl_css_financial_encrypted_raw_plus.txn_tender_gift_card
+            where transaction_date between '2023-10-01' and '2023-10-31'
+            and authorization_code is not null
+            ) gift
+        join 
+            (
+            select tender_transaction_uid, tender_amount, transaction_id, transaction_date, tender_code
+            from fgl_css_financial_encrypted_raw_plus.txn_tender
+            where transaction_date between '2023-10-01' and '2023-10-31'
+            and tender_code = "GIFT_CARD"
+            and tender_amount > 0
+            ) tender
+        on gift.tender_transaction_uid = tender.tender_transaction_uid
+        and gift.transaction_date = tender.transaction_date
+        ) gift_tender
+    group by transaction_date, transaction_id
+),
+
+gift_purchase_details as (
+    select 
+        transaction_date,
+        transaction_id,
+        max(gift_card_purchase_flag) as gift_card_purchase_flag,
+        collect_list(gift_card_purchase_detail) as gift_card_purchase_details
+    from 
+        (
+        select 
+            transaction_id, 
+            transaction_date,
+            "Y" as gift_card_purchase_flag,
+            map (
+                "gift_card_num", gift_card_nr,
+                "init_balance", cast(gift_card_init_balance as decimal(5, 2)),
+--              "authorization_num", gift_card_auth_code,
+                "card_upc_number", card_upc_number,
+                "card_entry_method_type", card_entry_method_type
+            ) as gift_card_purchase_detail
+        from fgl_css_financial_encrypted_raw_plus.retail_txn_line_item
+        where transaction_date between '2023-10-01' and '2023-10-31'
+        and item_usage_code = "GIFT_CARD"
+        ) gift_purchase
+    group by transaction_date, transaction_id
+),
+
+coupon_info as (
+    select transaction_id, transaction_date,
+    case when coupon.coupon_code is not null then "Y" when coupon.coupon_code is null then "N" end as coupon_flag,
+    collect_set(str_to_map(concat_ws(',',concat_ws(':','coupon_code',cast(coupon.coupon_code as string)), concat_ws(':','txn_applied_coupon_uid',cast(coupon.txn_applied_coupon_uid as string))))) as coupon_detail
+    from fgl_css_financial_encrypted_raw_plus.txn_applied_coupon as coupon
+    where transaction_date between '2023-10-01' and '2023-10-31'
+    group by transaction_id, transaction_date, case when coupon.coupon_code is not null then "Y" when coupon.coupon_code is null then "N" end
 )
 
 
@@ -353,6 +434,26 @@ select
 
     lms.card_number,
     lms.properties_data,
+    
+    case
+        when gift_redeem_details.gift_card_redeem_flag is not null then gift_redeem_details.gift_card_redeem_flag
+        else "N"
+    end as gift_card_redeem_flag,
+    gift_redeem_details.gift_card_redeem_details,
+    case
+        when gift_purchase_details.gift_card_purchase_flag is not null then gift_purchase_details.gift_card_purchase_flag
+        else "N"
+    end as gift_card_purchase_flag,
+    gift_purchase_details.gift_card_purchase_details,
+    
+    case 
+        when coupon_info.coupon_flag = "Y" then "Y"
+        else "N"
+    end as coupon_flag,
+    case 
+        when coupon_info.coupon_flag = "Y" then coupon_detail
+        else null
+    end as coupon_detail,
 
     agg_item.transaction_date
 
@@ -373,6 +474,15 @@ on  agg_item.transaction_id = lms.transaction_id
 left join
     ecom_org
 on  agg_item.transaction_id = ecom_org.transaction_id
+left join
+    gift_redeem_details
+on agg_item.transaction_id = gift_redeem_details.transaction_id
+left join
+    gift_purchase_details
+on agg_item.transaction_id = gift_purchase_details.transaction_id
+left join
+    coupon_info
+on agg_item.transaction_id = coupon_info.transaction_id
 ;
 
 
@@ -420,6 +530,12 @@ main.item_usage_code,
 main.is_merchandised,
 main.item_non_merchandise_code,
 main.transaction_date,
+main.gift_card_redeem_flag,
+main.gift_card_redeem_details,
+main.gift_card_purchase_flag,
+main.gift_card_purchase_details,
+main.coupon_flag,
+main.coupon_detail,
 CASE
     WHEN main.sales < 0  THEN 'N'
     WHEN main.sales > 0  THEN 'P'
@@ -462,7 +578,13 @@ is_merchandised,
 item_non_merchandise_code,
 transaction_date,
 check_flag,
-collect_set(check_flag) over (partition by transaction_id, transaction_date) as check_array
+collect_set(check_flag) over (partition by transaction_id, transaction_date) as check_array,
+gift_card_redeem_flag,
+gift_card_redeem_details,
+gift_card_purchase_flag,
+gift_card_purchase_details,
+coupon_flag,
+coupon_detail
 from main_t
     )
 
@@ -500,6 +622,12 @@ select
     check_flag,
     check_array,
     array_contains(check_array, "P") and array_contains(check_array, "N") as exchange_flag,
+    gift_card_redeem_flag,
+    gift_card_redeem_details,
+    gift_card_purchase_flag,
+    gift_card_purchase_details,
+    coupon_flag,
+    coupon_detail,
     case
         when check_flag='N' then 0
         else sales end as exchange_sales
