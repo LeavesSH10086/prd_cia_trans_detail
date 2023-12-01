@@ -10,7 +10,7 @@ from pyspark.sql.functions import *
 from pyspark.sql.functions import length as str_length
 from datetime import datetime, timedelta
 from pyspark.sql.window import Window
-from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType
+from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType, MapType
 import time
 import subprocess
 
@@ -134,6 +134,12 @@ class BuildTransactionSku:
                          col('loyaltycurrency_redeemed').cast(DoubleType()),
                          col('tokens').cast(ArrayType(StringType())),
                          col('lms_transaction_hash_ctfs').cast(ArrayType(StringType())),
+                         col('gift_card_redeem_flag').cast(StringType()),
+                         col('gift_card_redeem_details'),
+                         col('gift_card_purchase_flag').cast(StringType()),
+                         col('gift_card_purchase_details'),
+                         col('coupon_flag').cast(StringType()),
+                         col('coupon_detail'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType())
@@ -763,7 +769,7 @@ class BuildTransactionSku:
                 final.coupon_detail
                 from final
 
-            """.format(tbl=constants.FGL_CSS_POS_STG_HASH,
+            """.format(tbl='bw_customer_analytics2.hz_temp_gc_coupon_ctfs_hash_tokens',
                        start_dt=start_date,
                        end_dt=self.new_batch_dt)
         )
@@ -1576,6 +1582,14 @@ class BuildTransactionSku:
 
         pos.cache()
         pos.count()
+        
+        (pos
+             .write
+             .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_pos_tbl',
+                          format='orc',
+                          mode='overwrite',
+                          path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_pos_tbl')
+        )
 
         # pos.filter(col('lms_transaction_id') == lit('SPC4238010320190101000003129')).show(10, False)
         ectm_product = self.lms_ectm_product()
@@ -1670,15 +1684,22 @@ class BuildTransactionSku:
                                       )
                                       )
                           .select(col_other)
-                          .groupBy(col_other1)
-                          .agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
-                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
-                                   'other_loyaltycurrency_earned'),
-                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
-                                   'loyaltycurrency_redeemed')
-                               )
-                          .drop('dummy_product_number')
+                          #.groupBy(col_other1)
+                          #.agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
+                          #     sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
+                          #         'other_loyaltycurrency_earned'),
+                          #     sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
+                          #         'loyaltycurrency_redeemed')
+                          #     )
+                          #.drop('dummy_product_number')
                           )
+        (other_issuance
+         .write
+         .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_other_issuance',
+                      format='orc',
+                      mode='overwrite',
+                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_other_issuance')
+        )
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
@@ -1754,7 +1775,7 @@ if __name__ == '__main__':
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
 
     constants = CiaTransDetailConfig()
-
+    
     product_issuance = BuildTransactionSku(load_type, last_batch_ts).trigger_func()
 
     ################################################################################################################
@@ -1773,30 +1794,30 @@ if __name__ == '__main__':
     ################################################################################################################
     # Write test table End
     ################################################################################################################
-"""
-    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
 
-    if load_type == 'O':
-        suffix = ''
-        mode = 'append'
-    elif load_type == 'I':
-        suffix = '_backfill_other_20141028_20171130'
-        mode = 'overwrite'
-    elif load_type == 'D':
-        suffix = '_backfill_other_20171201_20181231'
-        mode = 'overwrite'
+    # dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
 
-    (product_issuance
-     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write.mode(mode)
-     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .option("maxRecordsPerFile", 1000000)
-     # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
-     #          .format(tblname=tblname.lower())))
-     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-              .format(tblname=tblname.lower(), suf=suffix)))
+    # if load_type == 'O':
+    #     suffix = ''
+    #     mode = 'append'
+    # elif load_type == 'I':
+    #     suffix = '_backfill_other_20141028_20171130'
+    #     mode = 'overwrite'
+    # elif load_type == 'D':
+    #     suffix = '_backfill_other_20171201_20181231'
+    #    mode = 'overwrite'
 
-    print('IT GETS HERE')"""
+    # (product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write.mode(mode)
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
+    #          .format(tblname=tblname.lower())))
+    #  .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
+    #          .format(tblname=tblname.lower(), suf=suffix)))
+
+    print('IT GETS HERE')
     #
     # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
 

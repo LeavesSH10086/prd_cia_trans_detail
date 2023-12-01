@@ -321,83 +321,101 @@ ecom_org as (
 
 gift_redeem_details as (
     select 
-        transaction_date,
-        transaction_id,
-        max(gift_card_redeem_flag) as gift_card_redeem_flag,
-        collect_list(gift_card_redeem_detail) as gift_card_redeem_details
+        gift.transaction_date,
+        tender.transaction_id,
+        "Y" as gift_card_redeem_flag,
+        collect_set(
+            map(
+                "tender_uid", gift.tender_transaction_uid,
+                "amount_spent", cast(tender.tender_amount as string),
+                "remaining_balance", cast(gift.remaining_balance as string),
+--              "authorization_num", cast(gift.authorization_code as string),
+                "card_entry_method", cast(gift.card_entry_method_type as string)
+            )
+        ) as gift_card_redeem_details
     from
         (
         select
-            gift.transaction_date,
-            tender.transaction_id,
-            case
-                when tender.tender_code = "GIFT_CARD" then "Y"
-                else "N"
-            end as gift_card_redeem_flag, 
-            case 
-                when tender.tender_code = "GIFT_CARD" then 
-                    map(
-                        "tender_uid", gift.tender_transaction_uid,
-                        "amount_spent", cast(tender.tender_amount as decimal(5, 2)),
-                        "remaining_balance", cast(gift.remaining_balance as decimal(5, 2)),
---                      "authorization_num", gift.authorization_code,
-                        "card_entry_method", gift.card_entry_method_type
-                    )
-            end as gift_card_redeem_detail
+            tender_transaction_uid,
+            transaction_date,
+            authorization_code,
+            remaining_balance,
+            card_entry_method_type
         from 
-            (
-            select tender_transaction_uid, transaction_date, authorization_code, remaining_balance, card_entry_method_type
-            from fgl_css_financial_encrypted_raw_plus.txn_tender_gift_card
-            where transaction_date between '2023-10-01' and '2023-10-31'
-            and authorization_code is not null
-            ) gift
-        join 
-            (
-            select tender_transaction_uid, tender_amount, transaction_id, transaction_date, tender_code
-            from fgl_css_financial_encrypted_raw_plus.txn_tender
-            where transaction_date between '2023-10-01' and '2023-10-31'
-            and tender_code = "GIFT_CARD"
-            and tender_amount > 0
-            ) tender
-        on gift.tender_transaction_uid = tender.tender_transaction_uid
-        and gift.transaction_date = tender.transaction_date
-        ) gift_tender
-    group by transaction_date, transaction_id
+            fgl_css_financial_encrypted_raw_plus.txn_tender_gift_card
+        where 
+                transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+            and
+                authorization_code is not null
+        ) gift
+    inner join 
+        (
+        select 
+        tender_transaction_uid,
+        tender_amount,
+        transaction_id,
+        transaction_date
+        from 
+            fgl_css_financial_encrypted_raw_plus.txn_tender
+        where 
+                transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+            and 
+                tender_code = "GIFT_CARD"
+            and 
+                tender_amount > 0
+        ) tender
+    on gift.tender_transaction_uid = tender.tender_transaction_uid
+    and gift.transaction_date = tender.transaction_date
+    group by gift.transaction_date, tender.transaction_id
 ),
 
 gift_purchase_details as (
     select 
         transaction_date,
         transaction_id,
-        max(gift_card_purchase_flag) as gift_card_purchase_flag,
-        collect_list(gift_card_purchase_detail) as gift_card_purchase_details
-    from 
-        (
-        select 
-            transaction_id, 
-            transaction_date,
-            "Y" as gift_card_purchase_flag,
+        "Y" as gift_card_purchase_flag,
+        collect_set(
             map (
-                "gift_card_num", gift_card_nr,
-                "init_balance", cast(gift_card_init_balance as decimal(5, 2)),
---              "authorization_num", gift_card_auth_code,
-                "card_upc_number", card_upc_number,
-                "card_entry_method_type", card_entry_method_type
-            ) as gift_card_purchase_detail
-        from fgl_css_financial_encrypted_raw_plus.retail_txn_line_item
-        where transaction_date between '2023-10-01' and '2023-10-31'
-        and item_usage_code = "GIFT_CARD"
-        ) gift_purchase
+                "gift_card_num", cast(gift_card_nr as string),
+                "init_balance", cast(gift_card_init_balance as string),
+--              "authorization_num", cast(gift_card_auth_code as string),
+                "card_upc_number", cast(card_upc_number as string),
+                "card_entry_method_type", cast(card_entry_method_type as string)
+            )
+        ) as gift_card_purchase_details
+    from 
+        fgl_css_financial_encrypted_raw_plus.retail_txn_line_item
+    where 
+            transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+        and
+            item_usage_code = "GIFT_CARD"
     group by transaction_date, transaction_id
 ),
 
 coupon_info as (
-    select transaction_id, transaction_date,
-    case when coupon.coupon_code is not null then "Y" when coupon.coupon_code is null then "N" end as coupon_flag,
-    collect_set(str_to_map(concat_ws(',',concat_ws(':','coupon_code',cast(coupon.coupon_code as string)), concat_ws(':','txn_applied_coupon_uid',cast(coupon.txn_applied_coupon_uid as string))))) as coupon_detail
-    from fgl_css_financial_encrypted_raw_plus.txn_applied_coupon as coupon
-    where transaction_date between '2023-10-01' and '2023-10-31'
-    group by transaction_id, transaction_date, case when coupon.coupon_code is not null then "Y" when coupon.coupon_code is null then "N" end
+    select 
+        transaction_id, transaction_date,
+        case 
+            when coupon.coupon_code is not null then "Y" 
+            else "N" 
+        end as coupon_flag,
+        collect_set(
+            map (
+                'coupon_code',cast(coupon.coupon_code as string), 
+                'txn_applied_coupon_uid',cast(coupon.txn_applied_coupon_uid as string)
+            )
+        ) as coupon_detail
+    from 
+        fgl_css_financial_encrypted_raw_plus.txn_applied_coupon as coupon
+    where 
+        transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+    group by 
+        transaction_id, 
+        transaction_date, 
+        case 
+            when coupon.coupon_code is not null then "Y" 
+            else "N" 
+        end
 )
 
 
@@ -436,12 +454,12 @@ select
     lms.properties_data,
     
     case
-        when gift_redeem_details.gift_card_redeem_flag is not null then gift_redeem_details.gift_card_redeem_flag
+        when gift_redeem_details.gift_card_redeem_flag = "Y" then "Y"
         else "N"
     end as gift_card_redeem_flag,
     gift_redeem_details.gift_card_redeem_details,
     case
-        when gift_purchase_details.gift_card_purchase_flag is not null then gift_purchase_details.gift_card_purchase_flag
+        when gift_purchase_details.gift_card_purchase_flag = "Y" then "Y"
         else "N"
     end as gift_card_purchase_flag,
     gift_purchase_details.gift_card_purchase_details,
@@ -450,10 +468,7 @@ select
         when coupon_info.coupon_flag = "Y" then "Y"
         else "N"
     end as coupon_flag,
-    case 
-        when coupon_info.coupon_flag = "Y" then coupon_detail
-        else null
-    end as coupon_detail,
+    coupon_info.coupon_detail,
 
     agg_item.transaction_date
 
@@ -542,7 +557,7 @@ CASE
     WHEN main.sales = 0  THEN 'Z'
     ELSE 'U' END AS check_flag
 from
-    ${BW}.prd_css_pos_detail_tmp as main
+    ${BW}.hz_temp_gc_coupon_test as main
     ),
 
 stg_t as (
