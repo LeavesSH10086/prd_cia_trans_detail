@@ -707,14 +707,7 @@ class BuildTransactionSku:
                     main.exchange_flag,
                     main.exchange_sales,
                     main.tokens,
-                    main.lms_transaction_hash_ctfs,
-                    
-                    main.gift_card_redeem_flag,
-                    main.gift_card_redeem_details,
-                    main.gift_card_purchase_flag,
-                    main.gift_card_purchase_details,
-                    main.coupon_flag,
-                    main.coupon_detail
+                    main.lms_transaction_hash_ctfs
             from  
             {tbl} as main 
             left join 
@@ -760,13 +753,7 @@ class BuildTransactionSku:
                 final.exchange_flag,
                 final.exchange_sales,
                 final.tokens,
-                final.lms_transaction_hash_ctfs,
-                final.gift_card_redeem_flag,
-                final.gift_card_redeem_details,
-                final.gift_card_purchase_flag,
-                final.gift_card_purchase_details,
-                final.coupon_flag,
-                final.coupon_detail
+                final.lms_transaction_hash_ctfs
                 from final
 
             """.format(tbl='bw_customer_analytics2.hz_temp_gc_coupon_ctfs_hash_tokens',
@@ -1343,6 +1330,49 @@ class BuildTransactionSku:
 
         return ectm_redeem
 
+    def get_coupon(self):
+        df_coupon = (hc.sql(
+            """
+            select 
+            transaction_id,
+            coupon_flag as coupon_flag_stg,
+            coupon_detail
+            from 
+            bw_customer_analytics2.hz_temp_coupon_info
+            """
+            )
+        )
+        return df_coupon
+
+    def get_gift_redeem(self):
+        df_gift_redeem = (hc.sql(
+            """
+            select 
+            transaction_id,
+            gift_card_redeem_flag as gift_card_redeem_flag_stg,
+            gift_card_redeem_details
+            from 
+            bw_customer_analytics2.hz_temp_gift_redeem_details
+            
+            """
+            )
+        )
+        return df_gift_redeem
+
+    def get_gift_purchase(self):
+        df_gift_purchase = (hc.sql( """
+            select 
+            transaction_id,
+            gift_card_purchase_flag as gift_card_purchase_flag_stg,
+            gift_card_purchase_details
+            from 
+            bw_customer_analytics2.hz_temp_gift_purchase_details
+            
+            """
+          )
+        )
+        return df_gift_purchase
+
     def trigger_func(self):
 
         lms = (
@@ -1555,13 +1585,7 @@ class BuildTransactionSku:
                     'brand_name',
                     'sub_brand_name',
                     'tokens',
-                    'lms_transaction_hash_ctfs',
-                    'gift_card_redeem_flag',
-                    'gift_card_redeem_details',
-                    'gift_card_purchase_flag',
-                    'gift_card_purchase_details',
-                    'coupon_flag',
-                    'coupon_detail']
+                    'lms_transaction_hash_ctfs']
         # Need to redesign for product divison missing issue like: SPC4280010620220613000005003
         fgl = (fgl
                .join(fgl_product, fgl['upc_no'] == fgl_product['prd_upc'], 'left')
@@ -1582,14 +1606,14 @@ class BuildTransactionSku:
 
         pos.cache()
         pos.count()
-        
-        (pos
-             .write
-             .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_pos_tbl',
-                          format='orc',
-                          mode='overwrite',
-                          path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_pos_tbl')
-        )
+
+        # (pos
+        #      .write
+        #      .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_pos_tbl',
+        #                   format='orc',
+        #                   mode='overwrite',
+        #                   path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_pos_tbl')
+        # )
 
         # pos.filter(col('lms_transaction_id') == lit('SPC4238010320190101000003129')).show(10, False)
         ectm_product = self.lms_ectm_product()
@@ -1684,22 +1708,28 @@ class BuildTransactionSku:
                                       )
                                       )
                           .select(col_other)
-                          #.groupBy(col_other1)
-                          #.agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
-                          #     sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
-                          #         'other_loyaltycurrency_earned'),
-                          #     sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
-                          #         'loyaltycurrency_redeemed')
-                          #     )
-                          #.drop('dummy_product_number')
+                          .groupBy(col_other1)
+                          .agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
+                              sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
+                                  'other_loyaltycurrency_earned'),
+                              sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
+                                  'loyaltycurrency_redeemed')
+                              )
+                          .drop('dummy_product_number')
                           )
-        (other_issuance
-         .write
-         .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_other_issuance',
-                      format='orc',
-                      mode='overwrite',
-                      path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_other_issuance')
-        )
+
+        #
+        # (other_issuance
+        #  .write
+        #  .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_other_issuance',
+        #               format='orc',
+        #               mode='overwrite',
+        #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_other_issuance')
+        # )
+
+        df_coupon = self.get_coupon()
+        df_gift_redeem = self.get_gift_redeem()
+        df_gift_purchase = self.get_gift_purchase()
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
@@ -1718,8 +1748,30 @@ class BuildTransactionSku:
                   .withColumn('loyalty_card_num', max('tmp').over(w))
                   .withColumn("p_trans_dateid",
                               (regexp_replace(col("transaction_date"), '\-', '').substr(1, 8)))
-                  .select(*self.col_list
-                          )
+                  .join(df_coupon,
+                        [other_issuance['pos_transaction_id'] == df_coupon['transaction_id']],
+                        'left')
+                  .withColumn("coupon_flag",
+                            when(df_coupon['coupon_flag_stg'] == lit('Y'), lit('Y'))
+                            .otherwise(lit('N'))
+                            )
+                  .join(df_gift_redeem,
+                        [other_issuance['pos_transaction_id'] == df_gift_redeem['transaction_id']],
+                        'left'
+                        )
+                  .withColumn("gift_card_redeem_flag",
+                        when(df_gift_redeem['gift_card_redeem_flag_stg'] == lit('Y'), lit('Y'))
+                        .otherwise(lit('N'))
+                        )
+                  .join(df_gift_purchase,
+                        [other_issuance['pos_transaction_id'] == df_gift_purchase['transaction_id']],
+                        'left'
+                        )
+                  .withColumn("gift_card_purchase_flag",
+                              when(df_gift_purchase['gift_card_purchase_flag_stg'] == lit('Y'), lit('Y'))
+                              .otherwise(lit('N'))
+                              )
+                  .select(*self.col_list)
                   )
 
         return detail
@@ -1775,7 +1827,7 @@ if __name__ == '__main__':
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
 
     constants = CiaTransDetailConfig()
-    
+
     product_issuance = BuildTransactionSku(load_type, last_batch_ts).trigger_func()
 
     ################################################################################################################
