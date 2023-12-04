@@ -107,7 +107,7 @@ class CiaTransDetailConfig(object):
     ## step 3 output
     CTR_POS_STG_HASH = 'bw_customer_analytics2.prd_ctr_pos_detail_ctfs_hash_tokens'
     FGL_AUDITWORKS_POS_STG_HASH = 'bw_customer_analytics2.prd_fgl_auditworks_pos_detail_ctfs_hash_tokens'
-    FGL_CSS_POS_STG_HASH = 'bw_customer_analytics2.hz_temp_gc_coupon_ctfs_hash_tokens'
+    FGL_CSS_POS_STG_HASH = 'bw_customer_analytics2.prd_fgl_css_pos_detail_ctfs_hash_tokens'
     MAKRS_POS_STG_HASH = 'bw_customer_analytics2.prd_marks_pos_detail_ctfs_hash_tokens'
     FGLF_POS_STG_HASH = 'bw_customer_analytics2.prd_fglf_pos_detail_ctfs_hash_tokens'
     CTP_POS_STG_HASH = 'bw_customer_analytics2.prd_ctp_pos_detail_ctfs_hash_tokens'

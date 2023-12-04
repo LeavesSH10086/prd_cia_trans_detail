@@ -756,7 +756,7 @@ class BuildTransactionSku:
                 final.lms_transaction_hash_ctfs
                 from final
 
-            """.format(tbl='bw_customer_analytics2.hz_temp_gc_coupon_ctfs_hash_tokens',
+            """.format(tbl=constants.FGL_CSS_POS_STG_HASH,
                        start_dt=start_date,
                        end_dt=self.new_batch_dt)
         )
@@ -1755,6 +1755,7 @@ class BuildTransactionSku:
                             when(df_coupon['coupon_flag_stg'] == lit('Y'), lit('Y'))
                             .otherwise(lit('N'))
                             )
+                  .withColumn("coupon_details", df_coupon['coupon_detail'])
                   .join(df_gift_redeem,
                         [other_issuance['pos_transaction_id'] == df_gift_redeem['transaction_id']],
                         'left'
@@ -1763,6 +1764,7 @@ class BuildTransactionSku:
                         when(df_gift_redeem['gift_card_redeem_flag_stg'] == lit('Y'), lit('Y'))
                         .otherwise(lit('N'))
                         )
+                  .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
                   .join(df_gift_purchase,
                         [other_issuance['pos_transaction_id'] == df_gift_purchase['transaction_id']],
                         'left'
@@ -1771,6 +1773,7 @@ class BuildTransactionSku:
                               when(df_gift_purchase['gift_card_purchase_flag_stg'] == lit('Y'), lit('Y'))
                               .otherwise(lit('N'))
                               )
+                  .withColumn("gift_card_purchase_details", df_gift_purchase['gift_card_purchase_details'])
                   .select(*self.col_list)
                   )
 
