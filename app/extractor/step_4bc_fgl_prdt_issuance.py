@@ -1848,13 +1848,13 @@ if __name__ == '__main__':
     ################################################################################################################
     # Write test table Start
     ################################################################################################################
-    (product_issuance
-     .write
-     .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl',
-                  format='orc',
-                  mode='overwrite',
-                  path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl')
-    )
+    # (product_issuance
+    #  .write
+    #  .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl',
+    #               format='orc',
+    #               mode='overwrite',
+    #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl')
+    # )
 
     # Checked & founded ...
 
@@ -1862,25 +1862,25 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    # dbname, tblname = constants.TRANSACTION_DETAIL[env_code].split('.')
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].split('.')
 
-    # if load_type == 'O':
-    #     suffix = ''
-    #     mode = 'append'
-    # elif load_type == 'I':
-    #     suffix = '_backfill_other_20141028_20171130'
-    #     mode = 'overwrite'
-    # elif load_type == 'D':
-    #     suffix = '_backfill_other_20171201_20181231'
-    #    mode = 'overwrite'
+    if load_type == 'O':
+        suffix = ''
+        mode = 'append'
+    elif load_type == 'I':
+        suffix = '_backfill_other_20141028_20171130'
+        mode = 'overwrite'
+    elif load_type == 'D':
+        suffix = '_backfill_other_20171201_20181231'
+       mode = 'overwrite'
 
-    # (product_issuance
-    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .write.mode(mode)
-    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .option("maxRecordsPerFile", 1000000)
-    #  .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-    #          .format(tblname=tblname.lower(), suf=suffix)))
+    (product_issuance
+     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .write.mode(mode)
+     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .option("maxRecordsPerFile", 1000000)
+     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
+             .format(tblname=tblname.lower(), suf=suffix)))
 
     print('IT GETS HERE')
     #

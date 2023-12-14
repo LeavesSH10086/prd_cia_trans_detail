@@ -16,10 +16,89 @@ NEW_BATCH_TS_1 = str((datetime.now() + timedelta(1)).strftime("%Y%m%d000000"))
 USER = str.lower(os.environ['USER'])
 HOME = os.environ['HOME']
 LOAD_TYPE = 'O'  # 'I' or 'D' for  initial or delta backfill
-_DELTA_DAYS = 7
+
 # _DELTA_DAYS = 82
 # _DELTA_DAYS = 68
 ENV = 'qat'        # or 'prd'
+
+if ENV == 'prd':
+
+    SCHEDULE_INTERVAL = '00 11 * * *'
+    _DELTA_DAYS = 35
+
+    STEP1A_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql".format(HOME=HOME)
+    STEP1B_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1b_fgl_auditworks_setup.hql".format(HOME=HOME)
+    STEP1C_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1c_fgl_css_setup.hql".format(HOME=HOME)
+    STEP1D_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1d_mks_setup.hql".format(HOME=HOME)
+    STEP1E_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1e_fglf_setup.hql".format(HOME=HOME)
+    STEP1F_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1f_ctp_pos_setup.hql".format(HOME=HOME)
+
+    STEP2A_PTH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_2a_ctfs_summary.py".format(HOME=HOME)
+    STEP2B_PTH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_2b_ctfs_stg_md5.hql".format(HOME=HOME)
+
+    STEP3A_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3a_ctr_pos_stg.hql".format(HOME=HOME)
+    STEP3B_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3b_fgl_auditworks_pos_stg.hql".format(
+        HOME=HOME)
+    STEP3C_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3c_fgl_css_pos_stg.hql".format(HOME=HOME)
+    STEP3D_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3d_mks_pos_stg.hql".format(HOME=HOME)
+    STEP3E_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql".format(HOME=HOME)
+    STEP3F_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3f_ctp_pos_stg.hql".format(HOME=HOME)
+
+    STEP4A_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py".format(HOME=HOME)
+    STEP4BC_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py".format(HOME=HOME)
+    STEP4D_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4d_mks_prdt_issuance.py".format(HOME=HOME)
+    STEP4E_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4e_fglf_prdt_issuance.py".format(HOME=HOME)
+    STEP4F_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4f_ctp_prdt_issuance.py".format(HOME=HOME)
+
+    STEP5_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_5_create_final_table.py".format(HOME=HOME)
+
+elif ENV == 'qat':
+
+    SCHEDULE_INTERVAL = '00 22 * * *'
+    _DELTA_DAYS = 7
+
+    STEP1A_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql".format(
+        HOME=HOME)
+    STEP1B_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1b_fgl_auditworks_setup.hql".format(
+        HOME=HOME)
+    STEP1C_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1c_fgl_css_setup.hql".format(
+        HOME=HOME)
+    STEP1D_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1d_mks_setup.hql".format(HOME=HOME)
+    STEP1E_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1e_fglf_setup.hql".format(HOME=HOME)
+    STEP1F_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1f_ctp_pos_setup.hql".format(
+        HOME=HOME)
+
+    STEP2A_PTH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_2a_ctfs_summary.py".format(HOME=HOME)
+    STEP2B_PTH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_2b_ctfs_stg_md5.hql".format(HOME=HOME)
+
+    STEP3A_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3a_ctr_pos_stg.hql".format(HOME=HOME)
+    STEP3B_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3b_fgl_auditworks_pos_stg.hql".format(
+        HOME=HOME)
+    STEP3C_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3c_fgl_css_pos_stg.hql".format(
+        HOME=HOME)
+    STEP3D_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3d_mks_pos_stg.hql".format(HOME=HOME)
+    STEP3E_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql".format(
+        HOME=HOME)
+    STEP3F_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3f_ctp_pos_stg.hql".format(HOME=HOME)
+
+    STEP4A_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py".format(
+        HOME=HOME)
+    STEP4BC_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py".format(
+        HOME=HOME)
+    STEP4D_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4d_mks_prdt_issuance.py".format(
+        HOME=HOME)
+    STEP4E_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4e_fglf_prdt_issuance.py".format(
+        HOME=HOME)
+    STEP4F_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4f_ctp_prdt_issuance.py".format(
+        HOME=HOME)
+
+    STEP5_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_5_create_final_table.py".format(
+        HOME=HOME)
+
+STEP2A_PARAM = '{LAST_BATCH_TS} False 35 250 {ENV}'.format(LAST_BATCH_TS=LAST_BATCH_TS, ENV=ENV)
+STEP4_PARAM = "{LOAD_TYPE} {LAST_BATCH_TS} 50 350 {ENV}".format(LOAD_TYPE=LOAD_TYPE, LAST_BATCH_TS=LAST_BATCH_TS,
+                                                                ENV=ENV)
+
 
 def check_date(last_batch_dt):
     """
@@ -86,8 +165,6 @@ elif LOAD_TYPE == 'D':
     LAST_BATCH_TS = 20171201000000
 
 
-SCHEDULE_INTERVAL = '00 22 * * *'
-
 if LOAD_TYPE == 'O':
     BACKFILL_FLAG = False
 else:
@@ -109,61 +186,6 @@ dag = DAG('{ENV}_cia_transaction_detail'.format(ENV=ENV),
           schedule_interval=SCHEDULE_INTERVAL,
           default_args=default_args,
           catchup=False)
-
-if ENV == 'prd':
-    STEP1A_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql".format(HOME=HOME)
-    STEP1B_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1b_fgl_auditworks_setup.hql".format(HOME=HOME)
-    STEP1C_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1c_fgl_css_setup.hql".format(HOME=HOME)
-    STEP1D_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1d_mks_setup.hql".format(HOME=HOME)
-    STEP1E_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1e_fglf_setup.hql".format(HOME=HOME)
-    STEP1F_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_1f_ctp_pos_setup.hql".format(HOME=HOME)
-
-    STEP2A_PTH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_2a_ctfs_summary.py".format(HOME=HOME)
-    STEP2B_PTH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_2b_ctfs_stg_md5.hql".format(HOME=HOME)
-
-    STEP3A_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3a_ctr_pos_stg.hql".format(HOME=HOME)
-    STEP3B_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3b_fgl_auditworks_pos_stg.hql".format(HOME=HOME)
-    STEP3C_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3c_fgl_css_pos_stg.hql".format(HOME=HOME)
-    STEP3D_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3d_mks_pos_stg.hql".format(HOME=HOME)
-    STEP3E_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql".format(HOME=HOME)
-    STEP3F_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3f_ctp_pos_stg.hql".format(HOME=HOME)
-
-    STEP4A_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py".format(HOME=HOME)
-    STEP4BC_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py".format(HOME=HOME)
-    STEP4D_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4d_mks_prdt_issuance.py".format(HOME=HOME)
-    STEP4E_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4e_fglf_prdt_issuance.py".format(HOME=HOME)
-    STEP4F_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4f_ctp_prdt_issuance.py".format(HOME=HOME)
-
-    STEP5_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_5_create_final_table.py".format(HOME=HOME)
-elif ENV == 'qat':
-    STEP1A_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql".format(HOME=HOME)
-    STEP1B_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1b_fgl_auditworks_setup.hql".format(HOME=HOME)
-    STEP1C_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1c_fgl_css_setup.hql".format(HOME=HOME)
-    STEP1D_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1d_mks_setup.hql".format(HOME=HOME)
-    STEP1E_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1e_fglf_setup.hql".format(HOME=HOME)
-    STEP1F_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_1f_ctp_pos_setup.hql".format(HOME=HOME)
-
-    STEP2A_PTH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_2a_ctfs_summary.py".format(HOME=HOME)
-    STEP2B_PTH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_2b_ctfs_stg_md5.hql".format(HOME=HOME)
-
-    STEP3A_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3a_ctr_pos_stg.hql".format(HOME=HOME)
-    STEP3B_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3b_fgl_auditworks_pos_stg.hql".format(HOME=HOME)
-    STEP3C_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3c_fgl_css_pos_stg.hql".format(HOME=HOME)
-    STEP3D_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3d_mks_pos_stg.hql".format(HOME=HOME)
-    STEP3E_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql".format(HOME=HOME)
-    STEP3F_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3f_ctp_pos_stg.hql".format(HOME=HOME)
-
-    STEP4A_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py".format(HOME=HOME)
-    STEP4BC_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py".format(HOME=HOME)
-    STEP4D_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4d_mks_prdt_issuance.py".format(HOME=HOME)
-    STEP4E_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4e_fglf_prdt_issuance.py".format(HOME=HOME)
-    STEP4F_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4f_ctp_prdt_issuance.py".format(HOME=HOME)
-
-    STEP5_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_5_create_final_table.py".format(HOME=HOME)
-
-STEP2A_PARAM = '{LAST_BATCH_TS} False 35 250 {ENV}'.format(LAST_BATCH_TS=LAST_BATCH_TS, ENV=ENV)
-STEP4_PARAM = "{LOAD_TYPE} {LAST_BATCH_TS} 50 350 {ENV}".format(LOAD_TYPE=LOAD_TYPE, LAST_BATCH_TS=LAST_BATCH_TS, ENV=ENV)
-
 
 
 ####################################################################################################################################
