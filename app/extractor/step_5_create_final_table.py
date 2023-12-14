@@ -1,5 +1,6 @@
 """
-To split time wasting step seperately 
+To split time wasting step seperately
+spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_5_create_final_table.py O 20231205000000 50 350 qat
 """
 # import constants
 # import utils
@@ -20,12 +21,20 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 
 
@@ -43,6 +52,10 @@ if __name__ == '__main__':
     maxExecutors = int(sys.argv[4])
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
+
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
 
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
@@ -78,7 +91,7 @@ if __name__ == '__main__':
 
     constants = CiaTransDetailConfig()
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.lower().split('.')
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].lower().split('.')
 
     if load_type == 'O':
         suffix = ''
@@ -154,7 +167,7 @@ if __name__ == '__main__':
                       """.format(
         tbl=tblname, suf=suffix)))
 
-    hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL[env_code], suffix=suffix))
 
     print("--- %s seconds before sc.stop()---" % (time.time() - start_time))
 

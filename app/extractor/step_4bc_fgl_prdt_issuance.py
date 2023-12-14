@@ -1,5 +1,5 @@
 # Testing:
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_4_fgl_mks_prdt_issuance.py O 20220228000000 15 120
+# spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py O 20231205000000 50 350 qat
 
 import sys, os
 
@@ -15,13 +15,20 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 
 class BuildTransactionSku:
@@ -532,7 +539,8 @@ class BuildTransactionSku:
                                     'PHL' as banner,
                                     cast(bu_store_num as int) as bu_store_num
                                 from 
-                                    bw_customer_analytics2.prd_phl_ctfs_store_mapping""")
+                                    {tbl}"""
+                               .format(tbl=constants.PHL_CTFS_STORE_MAP))
 
         store_lookup = (store
                         .join(store_mapping,
@@ -756,7 +764,7 @@ class BuildTransactionSku:
                 final.lms_transaction_hash_ctfs
                 from final
 
-            """.format(tbl=constants.FGL_CSS_POS_STG_HASH,
+            """.format(tbl=constants.FGL_CSS_POS_STG_HASH[env_code],
                        start_dt=start_date,
                        end_dt=self.new_batch_dt)
         )
@@ -866,7 +874,7 @@ class BuildTransactionSku:
         and pos.line_action = ecomm.line_action
 
         """.format(
-            tbl=constants.FGL_AUDITWORKS_POS_STG_HASH,
+            tbl=constants.FGL_AUDITWORKS_POS_STG_HASH[env_code],
             start_dt=self.last_batch_dt,
             end_dt=end_dt))
                           .drop('quantity')
@@ -1253,7 +1261,7 @@ class BuildTransactionSku:
             or 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
             )
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1288,7 +1296,7 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd like 'Transaction%')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1322,7 +1330,7 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1807,6 +1815,10 @@ if __name__ == '__main__':
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
 
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
+
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
@@ -1850,7 +1862,7 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    # dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+    # dbname, tblname = constants.TRANSACTION_DETAIL[env_code].split('.')
 
     # if load_type == 'O':
     #     suffix = ''
@@ -1867,14 +1879,12 @@ if __name__ == '__main__':
     #  .write.mode(mode)
     #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
     #  .option("maxRecordsPerFile", 1000000)
-    #  .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
-    #          .format(tblname=tblname.lower())))
     #  .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
     #          .format(tblname=tblname.lower(), suf=suffix)))
 
     print('IT GETS HERE')
     #
-    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL[env_code], suffix=suffix))
 
     sc.stop()
 

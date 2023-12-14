@@ -7,6 +7,7 @@
 # Testing/backfill:
 # This is Marks new version
 # spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/marks_fix/step_3_marks_run_backfill.py O 20220101000000 15 120
+# spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4d_mks_prdt_issuance.py O 20231205000000 50 350 qat
 
 import sys, os
 
@@ -22,13 +23,20 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 
 class BuildTransactionSku:
@@ -550,7 +558,7 @@ class BuildTransactionSku:
             transaction_date between '{start_dt}' and '{end_dt}'
             """.format(start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt,
-                       tbl=constants.MAKRS_POS_STG_HASH)
+                       tbl=constants.MAKRS_POS_STG_HASH[env_code])
         )
         )
 
@@ -849,7 +857,7 @@ class BuildTransactionSku:
             or 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
             )
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -884,7 +892,7 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd like 'Transaction%')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -918,7 +926,7 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1278,6 +1286,10 @@ if __name__ == '__main__':
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
 
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
+
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
@@ -1324,7 +1336,7 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].split('.')
 
     if load_type == 'O':
         suffix = ''
@@ -1347,8 +1359,7 @@ if __name__ == '__main__':
               .format(tblname=tblname.lower(), suf=suffix)))
 
     print('IT GETS HERE')
-    #
-    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+
 
     ################################################################################################################
 

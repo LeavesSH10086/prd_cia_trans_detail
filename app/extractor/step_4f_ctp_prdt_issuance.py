@@ -1,6 +1,5 @@
 """
-spark-submit --master yarn ~/BV_code/BV_transaction_detail/step3_other_banner_product_issuance.py  True 20171207000000 >~/BV_code/BV_transaction_detail/step1_lms_bonus_reference.log
-
+spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4f_ctp_prdt_issuance.py O 20231205000000 50 350 qat
 """
 # import constants
 # import utils
@@ -21,12 +20,20 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 class BuildTransactionSku:
     def __init__(self, load_type, last_batch_ts):
@@ -338,7 +345,7 @@ class BuildTransactionSku:
                         transaction_date between '{start_dt}' and '{end_dt}'
                         """.format(start_dt=self.last_batch_dt,
                                    end_dt=self.new_batch_dt,
-                                   tbl=constants.CTP_POS_STG_HASH)
+                                   tbl=constants.CTP_POS_STG_HASH[env_code])
                                      ))
 
             if self.load_type == 'D':
@@ -907,6 +914,10 @@ if __name__ == '__main__':
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
 
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
+
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
@@ -960,7 +971,7 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.lower().split('.')
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].lower().split('.')
 
     if load_type == 'O':
         suffix = ''

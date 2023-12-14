@@ -1,6 +1,5 @@
 """
-spark-submit --master yarn ~/BV_code/BV_transaction_detail/step3_other_banner_product_issuance.py  True 20171207000000 >~/BV_code/BV_transaction_detail/step1_lms_bonus_reference.log
-
+spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4e_fglf_prdt_issuance.py O 20231205000000 50 350 qat
 """
 from pyspark import SparkConf, SparkContext
 
@@ -19,11 +18,18 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 
@@ -366,7 +372,7 @@ class BuildTransactionSku:
             from {tbl}
             where transaction_date >= "{start_dt}"
             and transaction_date <= "{end_dt}" --'2018-09-15' transaction_date = '2018-12-06'
-            """.format(tbl=constants.FGLF_POS_STG_HASH,
+            """.format(tbl=constants.FGLF_POS_STG_HASH[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt))
                            )
@@ -988,6 +994,10 @@ if __name__ == '__main__':
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
 
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
+
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
@@ -1031,7 +1041,7 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].split('.')
 
     if load_type == 'O':
         suffix = ''
@@ -1049,8 +1059,7 @@ if __name__ == '__main__':
      #          .format(tblname=tblname.lower())))
      .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
               .format(tblname=tblname.lower(), suf=suffix)))
-    #
-    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+
 
     sc.stop()
 

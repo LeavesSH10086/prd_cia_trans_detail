@@ -1,11 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-08-20 --hivevar NEW_BATCH_DT=2023-08-29
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-12-05 --hivevar NEW_BATCH_DT=2023-12-12 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_ctr_pos_detail;
+drop table if exists ${BW}.${ENV}_ctr_pos_detail;
 
-create table ${BW}.prd_ctr_pos_detail as
+create table ${BW}.${ENV}_ctr_pos_detail as
 
 with main_t as (
     select
@@ -511,5 +511,3 @@ array_contains(check_array, "P") and array_contains(check_array, "N") as exchang
 case when check_flag='N' then 0
 else sales end as exchange_sales
 from stg_t;
-
--- beeline -f /home/kanika.deepakparikh/workstation/dev/prd_cia_trans_detail/hql_workspace/ctr_pos_replace/ctr_eimv2.hql --hivevar LAST_BATCH_DT=2022-12-01 --hivevar NEW_BATCH_DT=2022-12-31

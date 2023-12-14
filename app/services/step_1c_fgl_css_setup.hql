@@ -1,11 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1c_fgl_css_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2023-07-26' --hivevar NEW_BATCH_DT='2023-08-30'
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1c_fgl_css_setup.hql --hivevar 'BW=bw_customer_analytics2' --hivevar LAST_BATCH_DT=2023-12-05 --hivevar NEW_BATCH_DT=2023-12-12 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_css_pos_detail_tmp;
+drop table if exists ${BW}.${ENV}_css_pos_detail_tmp;
 
-create table ${BW}.prd_css_pos_detail_tmp as
+create table ${BW}.${ENV}_css_pos_detail_tmp as
 
 with txn as (
 select
@@ -379,9 +379,9 @@ on  agg_item.transaction_id = ecom_org.transaction_id
 ----------------- Prepare for CIA -------------------------------
 --
 --
-drop view if exists ${BW}.prd_css_tmp_pos_detail_fgl;
+drop view if exists ${BW}.${ENV}_css_tmp_pos_detail_fgl;
 
-create view ${BW}.prd_css_tmp_pos_detail_fgl as
+create view ${BW}.${ENV}_css_tmp_pos_detail_fgl as
 with main_t as (
 select
 main.retail_store_number as store_num,
@@ -426,7 +426,7 @@ CASE
     WHEN main.sales = 0  THEN 'Z'
     ELSE 'U' END AS check_flag
 from
-    ${BW}.prd_css_pos_detail_tmp as main
+    ${BW}.${ENV}_css_pos_detail_tmp as main
     ),
 
 stg_t as (
@@ -514,9 +514,9 @@ from stg_t
 
 
 
-drop table if exists ${BW}.hz_temp_gift_redeem_details;
+drop table if exists ${BW}.${ENV}_temp_gift_redeem_details;
 
-create table ${BW}.hz_temp_gift_redeem_details as
+create table ${BW}.${ENV}_temp_gift_redeem_details as
 select
         gift.transaction_date,
         tender.transaction_id,
@@ -565,9 +565,9 @@ select
     and gift.transaction_date = tender.transaction_date
     group by gift.transaction_date, tender.transaction_id;
 
-drop table if exists ${BW}.hz_temp_gift_purchase_details;
+drop table if exists ${BW}.${ENV}_temp_gift_purchase_details;
 
-create table ${BW}.hz_temp_gift_purchase_details as
+create table ${BW}.${ENV}_temp_gift_purchase_details as
     select
         transaction_date,
         transaction_id,
@@ -589,9 +589,9 @@ create table ${BW}.hz_temp_gift_purchase_details as
             item_usage_code = "GIFT_CARD"
     group by transaction_date, transaction_id ;
 
-drop table if exists ${BW}.hz_temp_coupon_info;
+drop table if exists ${BW}.${ENV}_temp_coupon_info;
 
-create table ${BW}.hz_temp_coupon_info as
+create table ${BW}.${ENV}_temp_coupon_info as
  select
         transaction_id, transaction_date,
         case

@@ -1,12 +1,12 @@
 
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3e_fglf_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2023-08-20 --hivevar END_DT=2023-08-29
+-- beeline -f /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2023-08-20 --hivevar END_DT=2023-08-29 --hivevar "ENV=qat"
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_fglf_pos_detail_ctfs_hash_tokens;
+drop table if exists ${BW}.${ENV}_fglf_pos_detail_ctfs_hash_tokens;
 
-create table ${BW}.prd_fglf_pos_detail_ctfs_hash_tokens
+create table ${BW}.${ENV}_fglf_pos_detail_ctfs_hash_tokens
 as
 with pos_detail as (
 select
@@ -32,8 +32,7 @@ select
     exchange_flag,
     exchange_sales
     from
-        ${BW}.prd_v_fglf_pos_detail
-        --${BW}.ylu_v_fglf_pos_detail
+        ${BW}.${ENV}_v_fglf_pos_detail
     where transaction_date >= '${START_DT}'
     and transaction_date <= '${END_DT}'
 ),
@@ -52,8 +51,7 @@ select
     lms_transaction_hash_ctfs,
     cast(cast(ctfs_store_num as int) as string) as ctfs_store_num_new
 from
-    ${BW}.prd_ctfs_stg_fglf_detail
-    --${BW}.ylu_ctfs_stg_fglf_detail
+    ${BW}.${ENV}_ctfs_stg_fglf_detail
 where ctfs_banner != 'PHL'
 ),
 

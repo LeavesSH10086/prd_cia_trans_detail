@@ -1,6 +1,5 @@
 """
-spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_check/step_3_ctr_product_issuance.py O 20230501000000 20 250
-
+spark-submit --master yarn /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py O 20231205000000 50 350 qat
 """
 
 import sys
@@ -17,12 +16,20 @@ import time
 
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 
 class BuildTransactionSku:
@@ -231,7 +238,7 @@ class BuildTransactionSku:
             lms_transaction_hash_ctfs
             from {CTR_POS_STG_HASH}
                 -- bw_customer_analytics2.prd_ctr_pos_detail
-                """.format(list=self.party_city_store, CTR_POS_STG_HASH=constants.CTR_POS_STG_HASH))
+                """.format(list=self.party_city_store, CTR_POS_STG_HASH=constants.CTR_POS_STG_HASH[env_code]))
                 .withColumn('lms_transaction_id',
                             when((col('lms_id').isNull()),
                                  concat(
@@ -927,6 +934,10 @@ if __name__ == '__main__':
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
 
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
+
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
@@ -954,15 +965,16 @@ if __name__ == '__main__':
 
     ctr_product_issuance = BuildTransactionSku(load_type, last_batch_ts).ctr_product_issuance()
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.lower().split('.')
-
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].lower().split('.')
+    print('+++++ For ENV: {ENV} +++++'.format(ENV=env_code))
+    print('+++++ Database & Table: {dbname}, {tblname}+++++'.format(dbname=dbname, tblname=tblname))
 
     suffix = ''
     mode = 'append'
 
-
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
                                                                                                      suf=suffix)
+    print('+++++ HDFS Path: {tbl_path}+++++'.format(tbl_path=tbl_path))
 
     ################################################################################################################
     # Write test table Start
@@ -996,65 +1008,65 @@ if __name__ == '__main__':
      .option("maxRecordsPerFile", 1000000)
      .parquet(tbl_path))
 
-    # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
-    hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
-
-    (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}_ctr
-                    (
-                      banner string,
-                      store_num string,
-                      lms_transaction_id string, --
-                      loyalty_card_num string,
-                      transactiontype string,
-                      product_number string, --
-                      digital_product_p_code string,
-                      transaction_unit_price_amt double,
-                      price double,
-                      cost double,
-                      deal_num string,
-                      deal_year string,
-                      national_deal_num string,
-                      national_deal_year string,
-                      ecomm_order_id string,
-                      order_cancel_ind string,
-                      ecomm_flag string,
-                      quantity double,
-                      sales double,
-                      transaction_time int, --
-                      transaction_date date, --
-                      weight double,
-                      store_name string,
-                      store_province string,
-                      store_city string,
-                      store_status string,
-                      store_postal_code string,
-                      store_fsa string,
-                      division_cd string,
-                      lob_cd string,
-                      sub_lob_cd string,
-                      category_cd string,
-                      subcategory_cd string,
-                      fineline_cd string,
-                      brand_name string,
-                      sub_brand_name string,
-                      other_bonuscode_detail array<map<string,string>>,
-                      product_bonuscode_detail array<map<string,string>>,
-                      other_loyaltycurrency_earned double,
-                      product_loyaltycurrency_earned double,
-                      total_loyaltycurrency_earned double,
-                      loyaltycurrency_redeemed double,
-                      costar_invoice_num  array<string>,
-                      tokens array<string>,
-                      lms_transaction_hash_ctfs array<string>)
-                    PARTITIONED BY (
-                      p_trans_monthid string,
-                      p_trans_dateid string)
-                    STORED AS PARQUET
-                    LOCATION
-                      'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
-                      """.format(tbl=tblname, suf=suffix)))
-
-    hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}_ctr'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    # # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
+    # hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
+    #
+    # (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}_ctr
+    #                 (
+    #                   banner string,
+    #                   store_num string,
+    #                   lms_transaction_id string, --
+    #                   loyalty_card_num string,
+    #                   transactiontype string,
+    #                   product_number string, --
+    #                   digital_product_p_code string,
+    #                   transaction_unit_price_amt double,
+    #                   price double,
+    #                   cost double,
+    #                   deal_num string,
+    #                   deal_year string,
+    #                   national_deal_num string,
+    #                   national_deal_year string,
+    #                   ecomm_order_id string,
+    #                   order_cancel_ind string,
+    #                   ecomm_flag string,
+    #                   quantity double,
+    #                   sales double,
+    #                   transaction_time int, --
+    #                   transaction_date date, --
+    #                   weight double,
+    #                   store_name string,
+    #                   store_province string,
+    #                   store_city string,
+    #                   store_status string,
+    #                   store_postal_code string,
+    #                   store_fsa string,
+    #                   division_cd string,
+    #                   lob_cd string,
+    #                   sub_lob_cd string,
+    #                   category_cd string,
+    #                   subcategory_cd string,
+    #                   fineline_cd string,
+    #                   brand_name string,
+    #                   sub_brand_name string,
+    #                   other_bonuscode_detail array<map<string,string>>,
+    #                   product_bonuscode_detail array<map<string,string>>,
+    #                   other_loyaltycurrency_earned double,
+    #                   product_loyaltycurrency_earned double,
+    #                   total_loyaltycurrency_earned double,
+    #                   loyaltycurrency_redeemed double,
+    #                   costar_invoice_num  array<string>,
+    #                   tokens array<string>,
+    #                   lms_transaction_hash_ctfs array<string>)
+    #                 PARTITIONED BY (
+    #                   p_trans_monthid string,
+    #                   p_trans_dateid string)
+    #                 STORED AS PARQUET
+    #                 LOCATION
+    #                   'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}/p_banner=CTR'
+    #                   """.format(tbl=tblname, suf=suffix)))
+    #
+    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}_ctr'''.format(tbl=constants.TRANSACTION_DETAIL[env_code], suffix=suffix))
 
     print("--- %s seconds before sc.stop()---" % (time.time() - start_time))
 

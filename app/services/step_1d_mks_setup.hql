@@ -1,11 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Test issuance:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1d_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2023-08-20' --hivevar NEW_BATCH_DT='2023-08-29'
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1d_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-12-05 --hivevar NEW_BATCH_DT=2023-12-12 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_stg_mks_pos_detail;
+drop table if exists ${BW}.${ENV}_stg_mks_pos_detail;
 
-create table ${BW}.prd_stg_mks_pos_detail as
+create table ${BW}.${ENV}_stg_mks_pos_detail as
 with ecom_txn as (
 select
     distinct

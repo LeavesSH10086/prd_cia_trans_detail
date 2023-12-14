@@ -1,12 +1,12 @@
 
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3a_ctr_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2023-07-26 --hivevar END_DT=2023-08-30
+-- beeline -f /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3a_ctr_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2023-12-05 --hivevar END_DT=2023-12-12  --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_ctr_pos_detail_ctfs_hash_tokens;
+drop table if exists  ${BW}.${ENV}_ctr_pos_detail_ctfs_hash_tokens;
 
-create table ${BW}.prd_ctr_pos_detail_ctfs_hash_tokens
+create table  ${BW}.${ENV}_ctr_pos_detail_ctfs_hash_tokens
 as
 with
 pty_store_list as (
@@ -52,7 +52,7 @@ select
         case when regexp_replace(a.ecomm_order_id, '^0*', '') = '' then null else regexp_replace(a.ecomm_order_id, '^0*', '') end as ecomm_order_id_str,
         case when pty_store_list.store_num is not null then 'PTY' else 'CTR' end as banner
 from
-    ${BW}.prd_ctr_pos_detail
+     ${BW}.${ENV}_ctr_pos_detail
 as a
 left join pty_store_list
 on regexp_replace(a.store_num, '^0*', '') = pty_store_list.store_num
@@ -150,8 +150,7 @@ left join
     tokens,
     lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_ctr_detail
-    --${BW}.ylu_ctfs_stg_ctr_detail
+     ${BW}.${ENV}_ctfs_stg_ctr_detail
 where hybris_order_nbr is null
 and ctfs_trans_dt between '${START_DT}' and '${END_DT}'
 ) ctfs_non_ecomm
@@ -254,8 +253,7 @@ left join
     tokens,
     lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_ctr_detail
-    --${BW}.ylu_ctfs_stg_ctr_detail
+     ${BW}.${ENV}_ctfs_stg_ctr_detail
 where hybris_order_nbr is not null
 and
 ctfs_trans_dt between '${START_DT}' and '${END_DT}') ctfs_ecomm
