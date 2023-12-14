@@ -1346,8 +1346,8 @@ class BuildTransactionSku:
             coupon_flag as coupon_flag_stg,
             coupon_detail
             from 
-            bw_customer_analytics2.hz_temp_coupon_info
-            """
+            {tbl}
+            """.format(tbl=constants.FGL_COUPON_DETAIL[env_code])
             )
         )
         return df_coupon
@@ -1360,9 +1360,8 @@ class BuildTransactionSku:
             gift_card_redeem_flag as gift_card_redeem_flag_stg,
             gift_card_redeem_details
             from 
-            bw_customer_analytics2.hz_temp_gift_redeem_details
-            
-            """
+            {tbl}
+            """.format(tbl=constants.FGL_GIFT_REDEEM_DETAIL[env_code])
             )
         )
         return df_gift_redeem
@@ -1374,9 +1373,8 @@ class BuildTransactionSku:
             gift_card_purchase_flag as gift_card_purchase_flag_stg,
             gift_card_purchase_details
             from 
-            bw_customer_analytics2.hz_temp_gift_purchase_details
-            
-            """
+            {tbl}
+            """.format(tbl=constants.FGL_GIFT_PURCHASE_DETAIL[env_code])
           )
         )
         return df_gift_purchase
