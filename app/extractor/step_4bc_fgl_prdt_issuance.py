@@ -1872,7 +1872,7 @@ if __name__ == '__main__':
         mode = 'overwrite'
     elif load_type == 'D':
         suffix = '_backfill_other_20171201_20181231'
-       mode = 'overwrite'
+        mode = 'overwrite'
 
     (product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
