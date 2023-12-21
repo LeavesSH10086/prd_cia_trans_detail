@@ -84,12 +84,6 @@ class CiaTransDetailConfig(object):
                           'qat': 'bw_customer_analytics2.qat_css_pos_detail_tmp'}
     V_FGL_CSS_POS_DETAIL = {'prd': 'bw_customer_analytics2.prd_css_tmp_pos_detail_fgl',
                             'qat': 'bw_customer_analytics2.qat_css_tmp_pos_detail_fgl'}
-    FGL_GIFT_REDEEM_DETAIL = {'prd': 'bw_customer_analytics2.prd_temp_gift_redeem_details',
-                              'qat': 'bw_customer_analytics2.qat_temp_gift_redeem_details'}
-    FGL_GIFT_PURCHASE_DETAIL = {'prd': 'bw_customer_analytics2.prd_temp_gift_purchase_details',
-                                'qat': 'bw_customer_analytics2.qat_temp_gift_purchase_details'}
-    FGL_COUPON_DETAIL = {'prd': 'bw_customer_analytics2.prd_temp_coupon_info',
-                         'qat': 'bw_customer_analytics2.qat_temp_coupon_info'}
 
     # Step_1d_mks_setup
     MKS_POS_DETAIL = {'prd': 'bw_customer_analytics2.prd_stg_mks_pos_detail',
@@ -100,6 +94,34 @@ class CiaTransDetailConfig(object):
                        'qat': 'bw_customer_analytics2.qat_d_tmp_fglf_pos_detail'}
     V_FGLF_POS_DETAIL = {'prd': 'bw_customer_analytics2.prd_v_fglf_pos_detail',
                          'qat': 'bw_customer_analytics2.qat_v_fglf_pos_detail'}
+
+    # Step_1a/c/d/e/f gift card redeem
+    CTR_GIFT_REDEEM_DETAIL = {'prd': 'bw_customer_analytics2.prd_ctr_gift_redeem_details',
+                              'qat': 'bw_customer_analytics2.qat_ctr_gift_redeem_details'}
+    MKS_GIFT_REDEEM_DETAIL = {'prd': 'bw_customer_analytics2.prd_mks_gift_redeem_details',
+                              'qat': 'bw_customer_analytics2.qat_mks_gift_redeem_details'}
+    FGL_GIFT_REDEEM_DETAIL = {'prd': 'bw_customer_analytics2.prd_fgl_gift_redeem_details',
+                              'qat': 'bw_customer_analytics2.qat_fgl_gift_redeem_details'}
+    FGLF_GIFT_REDEEM_DETAIL = {'prd': 'bw_customer_analytics2.prd_fglf_gift_redeem_details',
+                              'qat': 'bw_customer_analytics2.qat_fglf_gift_redeem_details'}
+
+    # Step_1a/c/d/e/f gift card purchase
+    MKS_GIFT_PURCHASE_DETAIL = {'prd': 'bw_customer_analytics2.prd_mks_gift_purchase_details',
+                                'qat': 'bw_customer_analytics2.qat_mks_gift_purchase_details'}
+    FGL_GIFT_PURCHASE_DETAIL = {'prd': 'bw_customer_analytics2.prd_fgl_gift_purchase_details',
+                                'qat': 'bw_customer_analytics2.qat_fgl_gift_purchase_details'}
+    FGLF_GIFT_PURCHASE_DETAIL = {'prd': 'bw_customer_analytics2.prd_fglf_gift_purchase_details',
+                                'qat': 'bw_customer_analytics2.qat_fglf_gift_purchase_details'}
+
+    # Step_1a/c/d/e/f coupon redeem
+    CTR_COUPON_DETAIL = {'prd': 'bw_customer_analytics2.prd_ctr_coupon_details',
+                         'qat': 'bw_customer_analytics2.qat_ctr_coupon_details'}
+    MKS_COUPON_DETAIL = {'prd': 'bw_customer_analytics2.prd_mks_coupon_details',
+                         'qat': 'bw_customer_analytics2.qat_mks_coupon_details'}
+    FGL_COUPON_DETAIL = {'prd': 'bw_customer_analytics2.prd_fgl_coupon_details',
+                         'qat': 'bw_customer_analytics2.qat_fgl_coupon_details'}
+    FGLF_COUPON_DETAIL = {'prd': 'bw_customer_analytics2.prd_fglf_coupon_details',
+                         'qat': 'bw_customer_analytics2.qat_fglf_coupon_details'}
 
     # Step_2a_ctfs_summary
     MARKS_CTFS_SUMMARY = {'prd': 'bw_customer_analytics2.prd_ctfs_total_marks_detail',

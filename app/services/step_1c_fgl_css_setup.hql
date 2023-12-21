@@ -511,12 +511,10 @@ from stg_t
 
 
 
+--------------------gift card and coupon--------------------
+drop table if exists ${BW}.${ENV}_fgl_gift_redeem_details;
 
-
-
-drop table if exists ${BW}.${ENV}_temp_gift_redeem_details;
-
-create table ${BW}.${ENV}_temp_gift_redeem_details as
+create table ${BW}.${ENV}_fgl_gift_redeem_details as
 select
         gift.transaction_date,
         tender.transaction_id,
@@ -565,9 +563,9 @@ select
     and gift.transaction_date = tender.transaction_date
     group by gift.transaction_date, tender.transaction_id;
 
-drop table if exists ${BW}.${ENV}_temp_gift_purchase_details;
+drop table if exists ${BW}.${ENV}_fgl_gift_purchase_details;
 
-create table ${BW}.${ENV}_temp_gift_purchase_details as
+create table ${BW}.${ENV}_fgl_gift_purchase_details as
     select
         transaction_date,
         transaction_id,
@@ -589,9 +587,9 @@ create table ${BW}.${ENV}_temp_gift_purchase_details as
             item_usage_code = "GIFT_CARD"
     group by transaction_date, transaction_id ;
 
-drop table if exists ${BW}.${ENV}_temp_coupon_info;
+drop table if exists ${BW}.${ENV}_fgl_coupon_details;
 
-create table ${BW}.${ENV}_temp_coupon_info as
+create table ${BW}.${ENV}_fgl_coupon_details as
  select
         transaction_id, transaction_date,
         case
@@ -603,7 +601,7 @@ create table ${BW}.${ENV}_temp_coupon_info as
                 'coupon_code',cast(coupon.coupon_code as string),
                 'txn_applied_coupon_uid',cast(coupon.txn_applied_coupon_uid as string)
             )
-        ) as coupon_detail
+        ) as coupon_details
     from
         fgl_css_financial_encrypted_raw_plus.txn_applied_coupon as coupon
     where

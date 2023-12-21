@@ -148,6 +148,12 @@ class BuildTransactionSku:
                          col('loyaltycurrency_redeemed').cast(DoubleType()),
                          col('tokens').cast(ArrayType(StringType())),
                          col('lms_transaction_hash_ctfs').cast(ArrayType(StringType())),
+                         col('gift_card_redeem_flag').cast(StringType()),
+                         col('gift_card_redeem_details'),
+                         col('gift_card_purchase_flag').cast(StringType()),
+                         col('gift_card_purchase_details'),
+                         col('coupon_flag').cast(StringType()),
+                         col('coupon_details'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType())
@@ -527,6 +533,7 @@ class BuildTransactionSku:
             product_num,
             store_num,
             pos_transaction_id,
+            transaction_id,
             register_num,
             transaction_date,
             ecomm_flag,
@@ -934,6 +941,49 @@ class BuildTransactionSku:
 
         return ectm_redeem
 
+
+    def get_coupon(self):
+        df_coupon = (hc.sql(
+            """
+            select 
+            transaction,
+            coupon_flag as coupon_flag_stg,
+            coupon_details
+            from 
+            {tbl}
+            """.format(tbl=constants.MKS_COUPON_DETAIL[env_code])
+        )
+        )
+        return df_coupon
+
+    def get_gift_redeem(self):
+        df_gift_redeem = (hc.sql(
+            """
+            select 
+            transaction,
+            gift_card_redeem_flag as gift_card_redeem_flag_stg,
+            gift_card_redeem_details
+            from 
+            {tbl}
+            """.format(tbl=constants.MKS_GIFT_REDEEM_DETAIL[env_code])
+        )
+        )
+        return df_gift_redeem
+
+    def get_gift_purchase(self):
+        df_gift_purchase = (hc.sql("""
+            select 
+            transaction,
+            gift_card_purchase_flag as gift_card_purchase_flag_stg,
+            gift_card_purchase_details
+            from 
+            {tbl}
+            """.format(tbl=constants.MKS_GIFT_PURCHASE_DETAIL[env_code])
+                                   )
+                            )
+        return df_gift_purchase
+
+
     def trigger_func(self):
         lms = (
             self.lms_product_issuance()  # this is the result set of lms_point_detial, lms_transaction_detail, lms_bonus_reference
@@ -1047,6 +1097,7 @@ class BuildTransactionSku:
 
         col_list = ['store_num',
                     'pos_transaction_id',
+                    'transaction_id',
                     'register_num',
                     'transaction_time',
                     'transaction_date',
@@ -1238,6 +1289,10 @@ class BuildTransactionSku:
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
+        df_coupon = self.get_coupon()
+        df_gift_redeem = self.get_gift_redeem()
+        df_gift_purchase = self.get_gift_purchase()
+
         detail = (other_issuance
                   .join(product_issuance,
                         [other_issuance['lms_transaction_id'] == product_issuance['lms_transaction_id1'],
@@ -1253,6 +1308,27 @@ class BuildTransactionSku:
                   .withColumn('loyalty_card_num', max('tmp').over(w))
                   .withColumn("p_trans_dateid",
                               (regexp_replace(col("transaction_date"), '\-', '').substr(1, 8)))
+                  .join(df_coupon,
+                        [other_issuance['transaction_id'] == df_coupon['transaction']],
+                        'left')
+                  .withColumn("coupon_flag", lit(None).cast(StringType()))
+                  .withColumn("coupon_details", df_coupon['coupon_details'])
+                  .join(df_gift_redeem,
+                        [other_issuance['transaction_id'] == df_gift_redeem['transaction']],
+                        'left')
+                  .withColumn("gift_card_redeem_flag",
+                              when(df_gift_redeem['gift_card_redeem_flag_stg'] == lit('Y'), lit('Y'))
+                              .otherwise(lit('N'))
+                              )
+                  .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
+                  .join(df_gift_purchase,
+                        [other_issuance['transaction_id'] == df_gift_purchase['transaction']],
+                        'left')
+                  .withColumn("gift_card_purchase_flag",
+                              when(df_gift_purchase['gift_card_purchase_flag_stg'] == lit('Y'), lit('Y'))
+                              .otherwise(lit('N'))
+                              )
+                  .withColumn("gift_card_purchase_details", df_gift_purchase['gift_card_purchase_details'])
                   .select(*self.col_list
                           )
                   )

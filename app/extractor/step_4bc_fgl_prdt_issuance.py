@@ -1344,7 +1344,7 @@ class BuildTransactionSku:
             select 
             transaction_id,
             coupon_flag as coupon_flag_stg,
-            coupon_detail
+            coupon_details
             from 
             {tbl}
             """.format(tbl=constants.FGL_COUPON_DETAIL[env_code])
@@ -1761,7 +1761,7 @@ class BuildTransactionSku:
                             when(df_coupon['coupon_flag_stg'] == lit('Y'), lit('Y'))
                             .otherwise(lit('N'))
                             )
-                  .withColumn("coupon_details", df_coupon['coupon_detail'])
+                  .withColumn("coupon_details", df_coupon['coupon_details'])
                   .join(df_gift_redeem,
                         [other_issuance['pos_transaction_id'] == df_gift_redeem['transaction_id']],
                         'left'
