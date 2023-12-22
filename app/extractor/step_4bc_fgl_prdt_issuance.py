@@ -1348,7 +1348,7 @@ class BuildTransactionSku:
             from 
             {tbl}
             """.format(tbl=constants.FGL_COUPON_DETAIL[env_code])
-            )
+        )
         )
         return df_coupon
 
@@ -1362,12 +1362,13 @@ class BuildTransactionSku:
             from 
             {tbl}
             """.format(tbl=constants.FGL_GIFT_REDEEM_DETAIL[env_code])
-            )
+        )
         )
         return df_gift_redeem
 
     def get_gift_purchase(self):
-        df_gift_purchase = (hc.sql( """
+        df_gift_purchase = (hc.sql(
+            """
             select 
             transaction_id,
             gift_card_purchase_flag as gift_card_purchase_flag_stg,
@@ -1375,7 +1376,7 @@ class BuildTransactionSku:
             from 
             {tbl}
             """.format(tbl=constants.FGL_GIFT_PURCHASE_DETAIL[env_code])
-          )
+        )
         )
         return df_gift_purchase
 

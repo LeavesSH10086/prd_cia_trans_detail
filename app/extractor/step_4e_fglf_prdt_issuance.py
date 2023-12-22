@@ -743,7 +743,7 @@ class BuildTransactionSku:
             coupon_details
             from 
             {tbl}
-            """.format(tbl=constants.FGLF_GIFT_REDEEM_DETAIL[env_code])
+            """.format(tbl=constants.FGLF_COUPON_DETAIL[env_code])
         )
         )
         return df_coupon
@@ -757,7 +757,7 @@ class BuildTransactionSku:
             gift_card_redeem_details
             from 
             {tbl}
-            """.format(tbl=constants.FGLF_GIFT_PURCHASE_DETAIL[env_code])
+            """.format(tbl=constants.FGLF_GIFT_REDEEM_DETAIL[env_code])
         )
         )
         return df_gift_redeem
@@ -772,7 +772,7 @@ class BuildTransactionSku:
             from 
             bw_customer_analytics2.hz_temp_fglf_gift_purchase_details
             {tbl}
-            """.format(tbl=constants.FGLF_COUPON_DETAIL[env_code])
+            """.format(tbl=constants.FGLF_GIFT_PURCHASE_DETAIL[env_code])
         )
         )
         return df_gift_purchase
