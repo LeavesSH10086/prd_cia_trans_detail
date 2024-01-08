@@ -154,7 +154,13 @@ if __name__ == '__main__':
                       total_loyaltycurrency_earned double,
                       loyaltycurrency_redeemed double,
                       tokens array<string>,
-                      lms_transaction_hash_ctfs array<string>)
+                      lms_transaction_hash_ctfs array<string>,
+                      gift_card_redeem_flag string,
+                      gift_card_redeem_details array<map<string,string>>,
+                      gift_card_purchase_flag string,
+                      gift_card_purchase_details array<map<string,string>>,
+                      coupon_flag string,
+                      coupon_details array<map<string,string>>)
                     PARTITIONED BY (
                       p_banner string,
                       p_trans_monthid string,

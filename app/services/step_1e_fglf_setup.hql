@@ -155,5 +155,32 @@ select
         when check_flag='N' then 0
         else sales end as exchange_sales
     from
-        stg_t
+        stg_t;
 
+
+--------------------gift card and coupon--------------------
+drop table if exists ${BW}.${ENV}_fglf_gift_redeem_details;
+
+create table ${BW}.${ENV}_fglf_gift_redeem_details (
+    pos_transaction_id array<string>,
+    gift_card_redeem_flag string,
+    gift_card_redeem_details string
+);
+
+
+drop table if exists ${BW}.${ENV}_fglf_gift_purchase_details;
+
+create table ${BW}.${ENV}_fglf_gift_purchase_details (
+    pos_transaction_id array<string>,
+    gift_card_purchase_flag string,
+    gift_card_purchase_details string
+);
+
+
+drop table if exists ${BW}.${ENV}_fglf_coupon_details;
+
+create table ${BW}.${ENV}_fglf_coupon_details (
+    pos_transaction_id array<string>,
+    coupon_flag string,
+    coupon_details string
+);

@@ -1344,11 +1344,11 @@ class BuildTransactionSku:
             select 
             transaction_id,
             coupon_flag as coupon_flag_stg,
-            coupon_detail
+            coupon_details
             from 
             {tbl}
             """.format(tbl=constants.FGL_COUPON_DETAIL[env_code])
-            )
+        )
         )
         return df_coupon
 
@@ -1362,12 +1362,13 @@ class BuildTransactionSku:
             from 
             {tbl}
             """.format(tbl=constants.FGL_GIFT_REDEEM_DETAIL[env_code])
-            )
+        )
         )
         return df_gift_redeem
 
     def get_gift_purchase(self):
-        df_gift_purchase = (hc.sql( """
+        df_gift_purchase = (hc.sql(
+            """
             select 
             transaction_id,
             gift_card_purchase_flag as gift_card_purchase_flag_stg,
@@ -1375,7 +1376,7 @@ class BuildTransactionSku:
             from 
             {tbl}
             """.format(tbl=constants.FGL_GIFT_PURCHASE_DETAIL[env_code])
-          )
+        )
         )
         return df_gift_purchase
 
@@ -1761,7 +1762,7 @@ class BuildTransactionSku:
                             when(df_coupon['coupon_flag_stg'] == lit('Y'), lit('Y'))
                             .otherwise(lit('N'))
                             )
-                  .withColumn("coupon_details", df_coupon['coupon_detail'])
+                  .withColumn("coupon_details", df_coupon['coupon_details'])
                   .join(df_gift_redeem,
                         [other_issuance['pos_transaction_id'] == df_gift_redeem['transaction_id']],
                         'left'

@@ -18,6 +18,7 @@ order by store_num
 pos as (
 select
         a.lms_id,
+        a.pos_transaction_id,
         a.loyalty_card_num,
         a.upc,
         a.store_num,
@@ -62,6 +63,7 @@ on regexp_replace(a.store_num, '^0*', '') = pty_store_list.store_num
 instore as (
 select
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,
@@ -104,6 +106,7 @@ select
 from
 (select
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,
@@ -165,6 +168,7 @@ and substr(pos_non_ecomm.cashier_num, 3, 6) = substr(ctfs_non_ecomm.retrieval_re
 ecomm as (
 select
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,
@@ -207,6 +211,7 @@ select
 from
 (select
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,
@@ -265,6 +270,7 @@ and pos_ecomm.ecomm_order_id_str = regexp_replace(ctfs_ecomm.hybris_order_nbr,'^
 final as (
 select
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,
@@ -308,6 +314,7 @@ from instore
 union all
 select
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,
@@ -353,6 +360,7 @@ from ecomm
 select
     banner,
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,

@@ -198,6 +198,12 @@ class BuildTransactionSku:
                          col('loyaltycurrency_redeemed').cast(DoubleType()),
                          col('tokens').cast(ArrayType(StringType())),
                          col('lms_transaction_hash_ctfs').cast(ArrayType(StringType())),
+                         col('gift_card_redeem_flag').cast(StringType()),
+                         col('gift_card_redeem_details'),
+                         col('gift_card_purchase_flag').cast(StringType()),
+                         col('gift_card_purchase_details'),
+                         col('coupon_flag').cast(StringType()),
+                         col('coupon_details'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType())
@@ -891,6 +897,12 @@ class BuildTransactionSku:
                         .withColumn('tmp',
                                     coalesce(ctp_product_issuance['cardnumber1'], ctp_other_issuance['cardnumber']))
                         .withColumn('loyalty_card_num', max('tmp').over(w))
+                        .withColumn('coupon_flag', lit(None).cast(StringType()))
+                        .withColumn("coupon_details", lit(None).cast(StringType()))
+                        .withColumn('gift_card_redeem_flag', lit(None).cast(StringType()))
+                        .withColumn("gift_card_redeem_details", lit(None).cast(StringType()))
+                        .withColumn('gift_card_purchase_flag', lit(None).cast(StringType()))
+                        .withColumn("gift_card_purchase_details", lit(None).cast(StringType()))
                         .select(*self.col_list
                                 )
                         )

@@ -103,6 +103,12 @@ class BuildTransactionSku:
                          col('product_loyaltycurrency_earned').cast(DoubleType()),
                          col('total_loyaltycurrency_earned').cast(DoubleType()),
                          col('loyaltycurrency_redeemed').cast(DoubleType()),
+                         col('gift_card_redeem_flag').cast(StringType()),
+                         col('gift_card_redeem_details'),
+                         col('gift_card_purchase_flag').cast(StringType()),
+                         col('gift_card_purchase_details'),
+                         col('coupon_flag').cast(StringType()),
+                         col('coupon_details'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType()),
@@ -205,6 +211,7 @@ class BuildTransactionSku:
             select 
             case when cast(trim(store_num) as int) in {list} then 'PTY' else 'CTR' end as banner,
             lms_id,
+            pos_transaction_id,
             loyalty_card_num,
             upc,
             store_num,
@@ -685,6 +692,36 @@ class BuildTransactionSku:
 
         return lms_product_issuance
 
+
+    def get_coupon(self):
+        df_coupon = (hc.sql(
+            """
+            select 
+            pos_transaction_id,
+            coupon_flag as coupon_flag_stg,
+            coupon_details
+            from 
+            {tbl}
+            """.format(tbl=constants.CTR_COUPON_DETAIL[env_code])
+        )
+        )
+        return df_coupon
+
+    def get_gift_redeem(self):
+        df_gift_redeem = (hc.sql(
+            """
+            select 
+            pos_transaction_id,
+            gift_card_redeem_flag as gift_card_redeem_flag_stg,
+            gift_card_redeem_details
+            from 
+            {tbl}
+            """.format(tbl=constants.CTR_GIFT_REDEEM_DETAIL[env_code])
+        )
+        )
+        return df_gift_redeem
+
+
     def ctr_product_issuance(self):
         """
         The point of this step is to join the output from ctr_pos_detail with output of lms_product_issuance
@@ -897,6 +934,9 @@ class BuildTransactionSku:
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
+        df_coupon = self.get_coupon()
+        df_gift_redeem = self.get_gift_redeem()
+
         ctr_issuance = (ctr_other_issuance
                         .join(ctr_product_issuance,
                               [ctr_other_issuance['lms_transaction_id'] == ctr_product_issuance['lms_transaction_id1'],
@@ -913,6 +953,21 @@ class BuildTransactionSku:
                         .withColumn('tmp',
                                     coalesce(ctr_product_issuance['cardnumber1'], ctr_other_issuance['cardnumber']))
                         .withColumn('loyalty_card_num', max('tmp').over(w))
+                        .join(df_coupon,
+                              [ctr_other_issuance['pos_transaction_id'] == df_coupon['pos_transaction_id']],
+                              'left')
+                        .withColumn("coupon_flag", lit(None).cast(StringType()))
+                        .withColumn("coupon_details", df_coupon['coupon_details'])
+                        .join(df_gift_redeem,
+                              [ctr_other_issuance['pos_transaction_id'] == df_gift_redeem['pos_transaction_id']],
+                              'left')
+                        .withColumn("gift_card_redeem_flag",
+                                    when(df_gift_redeem['gift_card_redeem_flag_stg'] == lit('Y'), lit('Y'))
+                                    .otherwise(lit('N'))
+                                    )
+                        .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
+                        .withColumn("gift_card_purchase_flag", lit(None).cast(StringType()))
+                        .withColumn("gift_card_purchase_details", lit(None).cast(StringType()))
                         .select(*self.col_list
                                 )
                         )
