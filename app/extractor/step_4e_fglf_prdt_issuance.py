@@ -770,7 +770,6 @@ class BuildTransactionSku:
             gift_card_purchase_flag as gift_card_purchase_flag_stg,
             gift_card_purchase_details
             from 
-            bw_customer_analytics2.hz_temp_fglf_gift_purchase_details
             {tbl}
             """.format(tbl=constants.FGLF_GIFT_PURCHASE_DETAIL[env_code])
         )

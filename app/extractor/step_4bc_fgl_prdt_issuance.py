@@ -146,7 +146,7 @@ class BuildTransactionSku:
                          col('gift_card_purchase_flag').cast(StringType()),
                          col('gift_card_purchase_details'),
                          col('coupon_flag').cast(StringType()),
-                         col('coupon_detail'),
+                         col('coupon_details'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType())
