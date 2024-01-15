@@ -36,6 +36,13 @@ from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
 sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# ### For DEV
+# sys.path.append("/home/yanwy.weiran/workstation/lctp_feature_marks_prdt/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.config import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/workstation/lctp_feature_marks_prdt/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 
 
@@ -134,6 +141,7 @@ class BuildTransactionSku:
                          col('store_fsa').cast(StringType()),
                          col('division_cd').cast(StringType()),
                          col('lob_cd').cast(StringType()),
+                         col('alt_lob_cd').cast(StringType()),
                          col('sub_lob_cd').cast(StringType()),
                          col('category_cd').cast(StringType()),
                          col('subcategory_cd').cast(StringType()),
@@ -196,7 +204,8 @@ class BuildTransactionSku:
             cast(sku_src_sys_id as string) as PRODUCT_ID, 
                             regexp_replace(trim(sku_num), '^0+', '') as product_number ,
                             regexp_replace(trim(selling_cycle_cd), '^0+', '') as DIVISION_CD,           
-                            regexp_replace(trim(world_cd), '^0+', '') as LOB_CD,              
+                            regexp_replace(trim(world_cd), '^0+', '') as LOB_CD,
+                            regexp_replace(trim(alt_world_cd), '^0+', '') as ALT_LOB_CD,               
                             regexp_replace(trim(category_cd), '^0+', '') as SUB_LOB_CD,      
                             regexp_replace(trim(comodity_cd), '^0+', '') as CATEGORY_CD,              
                             regexp_replace(trim(dissection_cd), '^0+', '') as SUBCATEGORY_CD,       
@@ -327,7 +336,7 @@ class BuildTransactionSku:
         tier = (bonus.join(mrk_tier_offercode, ['bonuscode', 'b'], 'left')
                 .withColumn('product_level',
                             when(bonus['product_tier'] == lit(1), lit('DIVISION'))
-                            .when(bonus['product_tier'] == lit(2), lit('LOB'))
+                            .when(bonus['product_tier'] == lit(2), lit('ALT_LOB'))
                             .when(bonus['product_tier'] == lit(3), lit('SUBLOB'))
                             .when(bonus['product_tier'] == lit(4), lit('CATEGORY'))
                             .when(bonus['product_tier'] == lit(5), lit('SUBCATEGORY'))
@@ -355,7 +364,7 @@ class BuildTransactionSku:
         product = marks_product
 
         div = tier.filter(col('product_level') == lit('DIVISION'))
-        lob = tier.filter(col('product_level') == lit('LOB'))
+        lob = tier.filter(col('product_level') == lit('ALT_LOB'))
         sbl = tier.filter(col('product_level') == lit('SUBLOB'))
         cat = tier.filter(col('product_level') == lit('CATEGORY'))
         sbc = tier.filter(col('product_level') == lit('SUBCATEGORY'))
@@ -387,14 +396,14 @@ class BuildTransactionSku:
                    "calculationtype",
                    "product_tier",
                    'prd_upc', 'upc_type', 'product_number', 'product_level',
-                   'DIVISION_CD', 'LOB_CD', 'SUB_LOB_CD', 'CATEGORY_CD',
+                   'DIVISION_CD', 'LOB_CD', 'ALT_LOB_CD', 'SUB_LOB_CD', 'CATEGORY_CD',
                    'SUBCATEGORY_CD', 'FINELINE_CD', 'BRAND_NAME', 'SUB_BRAND_NAME', 'new_bonusend', 'new_ruleend']
 
         div = (div.join(product, [div['keyvalue'] == product['DIVISION_CD'],
                                   div['b'] == product['b']])
                .drop(product['b'])
                .select(col_lst))
-        lob = (lob.join(product, [lob['keyvalue'] == product['LOB_CD'],
+        lob = (lob.join(product, [lob['keyvalue'] == product['ALT_LOB_CD'],
                                   lob['b'] == product['b']])
                .drop(product['b'])
                .select(col_lst))
@@ -1127,6 +1136,7 @@ class BuildTransactionSku:
                     'weight',
                     'division_cd',
                     'lob_cd',
+                    'alt_lob_cd',
                     'sub_lob_cd',
                     'category_cd',
                     'subcategory_cd',
@@ -1406,8 +1416,8 @@ if __name__ == '__main__':
     #               mode='overwrite',
     #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_mks')
     #  )
-
-    # Checked & founded ...
+    #
+    # # Checked & founded ...
 
     ################################################################################################################
     # Write test table End
@@ -1430,8 +1440,6 @@ if __name__ == '__main__':
      .write.mode(mode)
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
-     #          .format(tblname=tblname.lower())))
      .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
               .format(tblname=tblname.lower(), suf=suffix)))
 

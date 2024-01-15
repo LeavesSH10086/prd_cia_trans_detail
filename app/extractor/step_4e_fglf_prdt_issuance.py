@@ -94,6 +94,7 @@ class BuildTransactionSku:
                          col('store_fsa').cast(StringType()),
                          col('division_cd').cast(StringType()),
                          col('lob_cd').cast(StringType()),
+                         lit(None).cast(StringType()).alias('alt_lob_cd'),
                          col('sub_lob_cd').cast(StringType()),
                          col('category_cd').cast(StringType()),
                          col('subcategory_cd').cast(StringType()),
