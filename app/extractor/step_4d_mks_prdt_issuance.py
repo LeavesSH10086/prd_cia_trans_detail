@@ -336,7 +336,7 @@ class BuildTransactionSku:
         tier = (bonus.join(mrk_tier_offercode, ['bonuscode', 'b'], 'left')
                 .withColumn('product_level',
                             when(bonus['product_tier'] == lit(1), lit('DIVISION'))
-                            .when(bonus['product_tier'] == lit(2), lit('ALT_LOB'))
+                            .when(bonus['product_tier'] == lit(2), lit('LOB'))
                             .when(bonus['product_tier'] == lit(3), lit('SUBLOB'))
                             .when(bonus['product_tier'] == lit(4), lit('CATEGORY'))
                             .when(bonus['product_tier'] == lit(5), lit('SUBCATEGORY'))
@@ -364,7 +364,7 @@ class BuildTransactionSku:
         product = marks_product
 
         div = tier.filter(col('product_level') == lit('DIVISION'))
-        lob = tier.filter(col('product_level') == lit('ALT_LOB'))
+        lob = tier.filter(col('product_level') == lit('LOB'))
         sbl = tier.filter(col('product_level') == lit('SUBLOB'))
         cat = tier.filter(col('product_level') == lit('CATEGORY'))
         sbc = tier.filter(col('product_level') == lit('SUBCATEGORY'))
@@ -403,7 +403,7 @@ class BuildTransactionSku:
                                   div['b'] == product['b']])
                .drop(product['b'])
                .select(col_lst))
-        lob = (lob.join(product, [lob['keyvalue'] == product['ALT_LOB_CD'],
+        lob = (lob.join(product, [lob['keyvalue'] == product['LOB_CD'],
                                   lob['b'] == product['b']])
                .drop(product['b'])
                .select(col_lst))
