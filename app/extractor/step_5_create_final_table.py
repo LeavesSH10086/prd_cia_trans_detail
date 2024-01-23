@@ -141,6 +141,7 @@ if __name__ == '__main__':
                       store_fsa string,
                       division_cd string,
                       lob_cd string,
+                      alt_lob_cd string,
                       sub_lob_cd string,
                       category_cd string,
                       subcategory_cd string,
