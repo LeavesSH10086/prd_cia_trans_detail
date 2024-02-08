@@ -139,7 +139,7 @@ class BuildTransactionSku:
                        sub_brand_nm as SUB_BRAND_NAME,
                        upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
                        from eim_unencrypted.base_ctr_product_current_dim
-                       where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP')
+                       where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP','PA')
                        and product_num_source_cd in ('IMS','MDM')
 
                        union all
