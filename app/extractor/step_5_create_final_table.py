@@ -118,6 +118,7 @@ if __name__ == '__main__':
                       transactiontype string,
                       product_number string, --
                       digital_product_p_code string,
+                      upc_no string,
                       transaction_unit_price_amt double,
                       price double,
                       cost double,
