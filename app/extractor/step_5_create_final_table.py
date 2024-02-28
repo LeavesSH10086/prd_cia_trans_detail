@@ -21,19 +21,19 @@ import time
 import subprocess
 
 # import modules.constants as constants
-# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-# from app.configuration.constants import CiaTransDetailConfig
-# from app.transformer import utils
-# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-### For QAT
-sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+# sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.config import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 
 
