@@ -1,10 +1,10 @@
 ----------------------------------------------------------------------------------
 -- Test issuance:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1e_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20230726000000 --hivevar NEW_BATCH_TS=20230830000000
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1e_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20231205000000 --hivevar NEW_BATCH_TS=20231212000000 --hivevar ENV=qat
 ------------------------------------------------------------------------------------
-drop table ${BW}.prd_d_tmp_fglf_pos_detail;
+drop table ${BW}.${ENV}_d_tmp_fglf_pos_detail;
 
-create table ${BW}.prd_d_tmp_fglf_pos_detail as
+create table ${BW}.${ENV}_d_tmp_fglf_pos_detail as
 select
        regexp_replace(trim(b.barcode), '^0+','') as barcode,
        cast(trim(b.itemid) as bigint) as item_id,
@@ -75,9 +75,9 @@ group by b.transactionid,
 
 ---------------------- Prepare for Exchange flag --------------
 
-drop view if exists  ${BW}.prd_v_fglf_pos_detail;
+drop view if exists  ${BW}.${ENV}_v_fglf_pos_detail;
 
-create view  ${BW}.prd_v_fglf_pos_detail as
+create view  ${BW}.${ENV}_v_fglf_pos_detail as
     with main_t as (
     select
     barcode,
@@ -102,7 +102,7 @@ create view  ${BW}.prd_v_fglf_pos_detail as
         WHEN sales > 0  THEN 'P'
         WHEN sales = 0  THEN 'Z'
         ELSE 'U' END AS check_flag
-    from  ${BW}.prd_d_tmp_fglf_pos_detail
+    from  ${BW}.${ENV}_d_tmp_fglf_pos_detail
     ),
 
     stg_t as (
@@ -155,5 +155,32 @@ select
         when check_flag='N' then 0
         else sales end as exchange_sales
     from
-        stg_t
+        stg_t;
 
+
+--------------------gift card and coupon--------------------
+drop table if exists ${BW}.${ENV}_fglf_gift_redeem_details;
+
+create table ${BW}.${ENV}_fglf_gift_redeem_details (
+    pos_transaction_id array<string>,
+    gift_card_redeem_flag string,
+    gift_card_redeem_details string
+);
+
+
+drop table if exists ${BW}.${ENV}_fglf_gift_purchase_details;
+
+create table ${BW}.${ENV}_fglf_gift_purchase_details (
+    pos_transaction_id array<string>,
+    gift_card_purchase_flag string,
+    gift_card_purchase_details string
+);
+
+
+drop table if exists ${BW}.${ENV}_fglf_coupon_details;
+
+create table ${BW}.${ENV}_fglf_coupon_details (
+    pos_transaction_id array<string>,
+    coupon_flag string,
+    coupon_details string
+);

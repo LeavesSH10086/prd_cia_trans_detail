@@ -3,9 +3,9 @@
 -- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3f_ctp_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2023-08-20 --hivevar END_DT=2023-08-29
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_ctp_pos_detail_ctfs_hash_tokens;
+drop table if exists ${BW}.${ENV}_ctp_pos_detail_ctfs_hash_tokens;
 
-create table ${BW}.prd_ctp_pos_detail_ctfs_hash_tokens
+create table ${BW}.${ENV}_ctp_pos_detail_ctfs_hash_tokens
 as
 with ctfs as (
 select
@@ -19,8 +19,7 @@ select
     tokens,
     lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_ctp_detail
-    --${BW}.ylu_ctfs_stg_ctp_detail
+    ${BW}.${ENV}_ctfs_stg_ctp_detail
 where ctfs_trans_dt between '${START_DT}' and '${END_DT}'
 ),
 
@@ -55,8 +54,7 @@ select
     store_postal_code,
     store_fsa
 from
-    ${BW}.prd_ctp_pos_detail
-    --${BW}.ylu_ctp_pos_detail
+    ${BW}.${ENV}_ctp_pos_detail
 where p_banner in ('CTP', 'HUS') and transaction_date between '${START_DT}' and '${END_DT}'
 )
 

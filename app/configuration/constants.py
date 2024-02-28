@@ -4,6 +4,14 @@ import os
 
 
 class CiaTransDetailConfig(object):
+    """
+    Config temp:
+    TABLE_NAME = {
+        'prd': 'prd_dataset.prd_table_name',
+        'qat': 'qat_dataset.qat_table_name'
+    }
+
+    """
     #####################################################################################
     # step_1_fgl_setup.hql output
     TMP_FGL_POS_DETAIL = 'bw_customer_analytics2.prd_d_tmp_fgl_pos_detail'
@@ -42,7 +50,7 @@ class CiaTransDetailConfig(object):
     #####################################################################################
     # step_4_other_banner_product_issuance.py output
     # TRANSACTION_DETAIL = 'bw_customer_analytics_preprod.prd_cia_transaction_detail'
-    
+
     # step_4_other_banner_product_issuance.py loyalty input
     FGL_PRODUCT_CURRENT_DIM = 'bw_customer_analytics2.prd_fgl_product_current_dim'
     BASE_FGL_PRODUCT_DIM = 'eim_unencrypted.base_fgl_product_dim'
@@ -91,6 +99,16 @@ class CiaTransDetailConfig(object):
     # step_2a_ctfs_summary.py output
     MARKS_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_marks_detail'
     FGL_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_fgl_detail'
+    FGLF_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_fglf_detail'
+    CTP_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_ctp_detail'
+    CTR_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_ctr_detail'
+
+
+    MARKS_CTFS_SUMMARY = {
+        'prd': 'bw_customer_analytics2.prd_ctfs_total_marks_detail',
+        'qat': 'bw_customer_analytics2.qat_ctfs_total_marks_detail'
+                          }
+    FGL_CTFS_SUMMARY = {'bw_customer_analytics2.prd_ctfs_total_fgl_detail'}
     FGLF_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_fglf_detail'
     CTP_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_ctp_detail'
     CTR_CTFS_SUMMARY = 'bw_customer_analytics2.prd_ctfs_total_ctr_detail'

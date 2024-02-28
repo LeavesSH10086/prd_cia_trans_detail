@@ -1,10 +1,10 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3c_fgl_css_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-08-20 --hivevar NEW_BATCH_DT=2023-08-29
+-- beeline -f /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3c_fgl_css_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-08-20 --hivevar NEW_BATCH_DT=2023-08-29 --hivevar "ENV=qat"
 ----------------------------------------------------------------------------------
-drop table if exists ${BW}.prd_fgl_css_pos_detail_ctfs_hash_tokens;
+drop table if exists ${BW}.${ENV}_fgl_css_pos_detail_ctfs_hash_tokens;
 
-create table ${BW}.prd_fgl_css_pos_detail_ctfs_hash_tokens
+create table ${BW}.${ENV}_fgl_css_pos_detail_ctfs_hash_tokens
 as
 with fgl_banner_store_list as (
 select distinct banner_cd, store_num from bw_customer_analytics_preprod.prd_store_lookup
@@ -50,8 +50,7 @@ select
     pos.exchange_flag,
     pos.exchange_sales
 from
-    ${BW}.prd_css_tmp_pos_detail_fgl pos
-    --${BW}.ylu_css_tmp_pos_detail_fgl pos
+    ${BW}.${ENV}_css_tmp_pos_detail_fgl pos
 left join
 fgl_banner_store_list
 on fgl_banner_store_list.store_num = pos.store_num
@@ -157,8 +156,7 @@ left join
     tokens,
     lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_fglf_detail
-    --${BW}.ylu_ctfs_stg_fglf_detail
+    ${BW}.${ENV}_ctfs_stg_fglf_detail
 where ctfs_banner = 'PHL'
 and ctfs_trans_dt between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
 ) phl
@@ -180,8 +178,7 @@ select
      tokens,
      lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_fgl_detail
-    --${BW}.ylu_ctfs_stg_fgl_2022_2023
+    ${BW}.${ENV}_ctfs_stg_fgl_detail
 where ctfs_banner in ('SPC', 'ATM') and hybris_order_nbr ='NA'
 and cia_store_num not in ('494', '484')
 and ctfs_trans_dt between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
@@ -297,8 +294,7 @@ left join
      lms_transaction_hash_ctfs
 
 from
-    ${BW}.prd_ctfs_stg_fgl_detail
-    --${BW}.ylu_ctfs_stg_fgl_detail
+    ${BW}.${ENV}_ctfs_stg_fgl_detail
 where hybris_order_nbr !='NA' and cia_store_num in ('484', '494','6997')
 and ctfs_ecomm_flag[0] = 'Y'
 and online_purchase_only_ind[0] = 'Y'
@@ -402,7 +398,7 @@ and quantity <= 0
 and transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
 ) pos
 left join
-(select 
+(select
      ctfs_banner,
      cia_store_num,
      ctfs_tran_no,
@@ -413,8 +409,7 @@ left join
      tokens,
      lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_fgl_detail
-    --${BW}.ylu_ctfs_stg_fgl_detail
+    ${BW}.${ENV}_ctfs_stg_fgl_detail
 where hybris_order_nbr !='NA'
 and ctfs_ecomm_flag[0] = 'Y'
 and online_purchase_only_ind[0] = 'N'

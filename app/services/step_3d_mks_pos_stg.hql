@@ -1,11 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_3d_mks_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2023-08-20 --hivevar END_DT=2023-08-29
+-- beeline -f /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3d_mks_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2023-08-20 --hivevar END_DT=2023-08-29 --hivevar "ENV=qat"
 ----------------------------------------------------------------------------------
 
-drop table  if exists ${BW}.prd_marks_pos_detail_ctfs_hash_tokens;
+drop table  if exists ${BW}.${ENV}_marks_pos_detail_ctfs_hash_tokens;
 
-create table  ${BW}.prd_marks_pos_detail_ctfs_hash_tokens
+create table  ${BW}.${ENV}_marks_pos_detail_ctfs_hash_tokens
 as
 with non_ecomm as (
 select
@@ -15,6 +15,7 @@ select
     pos.store_num,
     pos.product_num,
     pos.pos_transaction_id,
+    pos.transaction_id,
     pos.register_num,
     pos.transaction_date,
     pos.ecomm_flag,
@@ -53,6 +54,7 @@ select
     store_num,
     product_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -77,8 +79,7 @@ select
     exchange_flag,
     exchange_sales
 from
-    ${BW}.prd_stg_mks_pos_detail
-    --${BW}.ylu_stg_mks_pos_detail
+    ${BW}.${ENV}_stg_mks_pos_detail
 where ecomm_flag != 'Y' and store_num != '6344'
 and transaction_date between '${START_DT}' and '${END_DT}'
 ) pos
@@ -93,8 +94,7 @@ left join
     tokens,
     lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_marks_detail
-    --${BW}.ylu_ctfs_stg_marks_detail
+    ${BW}.${ENV}_ctfs_stg_marks_detail
 where hybris_order_nbr ='NA' and ctfs_ecomm_flag[0] != 'Y'
 and ctfs_trans_dt between '${START_DT}' and '${END_DT}') mks1
 on pos.banner = mks1.ctfs_banner
@@ -113,8 +113,7 @@ left join
     lms_transaction_hash_ctfs,
     lms_transaction_id
 from
-    ${BW}.prd_ctfs_stg_marks_detail
-    --${BW}.ylu_ctfs_stg_marks_detail
+    ${BW}.${ENV}_ctfs_stg_marks_detail
 where hybris_order_nbr ='NA' and ctfs_ecomm_flag[0] != 'Y'
 and ctfs_trans_dt between '${START_DT}' and '${END_DT}'
 ) mks2
@@ -132,6 +131,7 @@ select
     pos.store_num,
     pos.product_num,
     pos.pos_transaction_id,
+    pos.transaction_id,
     pos.register_num,
     pos.transaction_date,
     pos.ecomm_flag,
@@ -170,6 +170,7 @@ select
     store_num,
     product_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -194,9 +195,7 @@ select
     exchange_flag,
     exchange_sales
 from
-    ${BW}.prd_stg_mks_pos_detail
-    --${BW}.ylu_stg_mks_pos_detail
-
+    ${BW}.${ENV}_stg_mks_pos_detail
 where ecomm_flag = 'Y'
 and store_num = '6344'
 and quantity>=0 and sales >=0
@@ -213,8 +212,7 @@ left join
     tokens,
     lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_marks_detail
-    --${BW}.ylu_ctfs_stg_marks_detail
+    ${BW}.${ENV}_ctfs_stg_marks_detail
 where hybris_order_nbr !='NA' and cia_store_num = '6344'
 and ctfs_ecomm_flag[0] = 'Y'
 and online_purchase_only_ind[0] = 'Y'
@@ -233,6 +231,7 @@ select
     pos.store_num,
     pos.product_num,
     pos.pos_transaction_id,
+    pos.transaction_id,
     pos.register_num,
     pos.transaction_date,
     pos.ecomm_flag,
@@ -271,6 +270,7 @@ select
     store_num,
     product_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -295,8 +295,7 @@ select
     exchange_flag,
     exchange_sales
 from
-    ${BW}.prd_stg_mks_pos_detail
-    --${BW}.ylu_stg_mks_pos_detail
+    ${BW}.${ENV}_stg_mks_pos_detail
 where
 ecomm_flag = 'Y'
 and store_num = '6344'
@@ -315,8 +314,7 @@ left join
     tokens,
     lms_transaction_hash_ctfs
 from
-    ${BW}.prd_ctfs_stg_marks_detail
-    --${BW}.ylu_ctfs_stg_marks_detail
+    ${BW}.${ENV}_ctfs_stg_marks_detail
 where hybris_order_nbr !='NA'
 and ctfs_ecomm_flag[0] = 'Y'
 and online_purchase_only_ind[0] = 'N'
@@ -335,6 +333,7 @@ select
     store_num,
     product_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -375,6 +374,7 @@ select
     store_num,
     product_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -415,6 +415,7 @@ select
     store_num,
     product_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -456,6 +457,7 @@ select
     store_num,
     product_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,

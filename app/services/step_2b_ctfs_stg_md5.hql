@@ -1,11 +1,10 @@
 ------------------------------------------------------------------------------------------------------------
 -- Production:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_2b_ctfs_stg_md5.hql
+-- beeline -f /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/services/step_2b_ctfs_stg_md5.hql --hivevar "BW=bw_customer_analytics2" --hivevar "ENV=qat"
 ------------------------------------------------------------------------------------------------------------
-drop table if exists bw_customer_analytics2.prd_ctfs_stg_ctr_detail;
+drop table if exists  ${BW}.${ENV}_ctfs_stg_ctr_detail;
 
-create table bw_customer_analytics2.prd_ctfs_stg_ctr_detail
-
+create table  ${BW}.${ENV}_ctfs_stg_ctr_detail
 as
 with base as (
         select
@@ -42,7 +41,7 @@ with base as (
                   case when hybris_order_nbr is not null then '4164803000' else substr(trim(retrieval_reference_nr), 2, 7) end as operator_id,
                   substr(trim(retrieval_reference_nr), 9, 4) as tran_no
             from
-                 bw_customer_analytics2.prd_ctfs_total_ctr_detail
+                  ${BW}.${ENV}_ctfs_total_ctr_detail
                  ) t
         LATERAL VIEW explode(tender_details) a AS tender_details_col
         LATERAL VIEW explode(tokens) b AS tokens_col
@@ -65,8 +64,8 @@ ctfs_banner,ctfs_trans_dt,cia_store_num,cashier_str,ctfs_register_id,hybris_orde
 ;
 ---------------------------------------------------------------------------------------------------------------------
 
-drop table if exists bw_customer_analytics2.prd_ctfs_stg_fgl_detail;
-create table bw_customer_analytics2.prd_ctfs_stg_fgl_detail
+drop table if exists  ${BW}.${ENV}_ctfs_stg_fgl_detail;
+create table  ${BW}.${ENV}_ctfs_stg_fgl_detail
 as
 with base as (
         select
@@ -109,7 +108,7 @@ with base as (
                       ELSE substr(trim(retrieval_reference_nr), 8, 5)
                       END as tran_no
             from
-                bw_customer_analytics2.prd_ctfs_total_fgl_detail
+                 ${BW}.${ENV}_ctfs_total_fgl_detail
                 ) t
         LATERAL VIEW explode(tender_details) a AS tender_details_col
         LATERAL VIEW explode(tokens) b AS tokens_col
@@ -144,8 +143,8 @@ group by
 ctfs_banner,ctfs_trans_dt,cia_store_num,hybris_order_nbr,ctfs_tran_no,ctfs_register_no,ctfs_store_num,isf_flag
 ;
 ---------------------------------------------------------------------------------
-drop table if exists bw_customer_analytics2.prd_ctfs_stg_fglf_detail;
-create table bw_customer_analytics2.prd_ctfs_stg_fglf_detail
+drop table if exists  ${BW}.${ENV}_ctfs_stg_fglf_detail;
+create table  ${BW}.${ENV}_ctfs_stg_fglf_detail
 as
 with base as (
         select
@@ -181,7 +180,7 @@ with base as (
                   substr(trim(retrieval_reference_nr), 5, 3) as register_no,
                   substr(trim(retrieval_reference_nr), 8, 5) as tran_no
             from
-                bw_customer_analytics2.prd_ctfs_total_fglf_detail
+                 ${BW}.${ENV}_ctfs_total_fglf_detail
                  ) t
         LATERAL VIEW explode(tender_details) a AS tender_details_col
         LATERAL VIEW explode(tokens) b AS tokens_col
@@ -205,8 +204,8 @@ ctfs_banner,ctfs_trans_dt,cia_store_num,ctfs_tran_no,ctfs_register_no,ctfs_store
 ;
 ----------------------------------------------------------------------------------
 
-drop table if exists bw_customer_analytics2.prd_ctfs_stg_marks_detail;
-create table bw_customer_analytics2.prd_ctfs_stg_marks_detail
+drop table if exists  ${BW}.${ENV}_ctfs_stg_marks_detail;
+create table  ${BW}.${ENV}_ctfs_stg_marks_detail
 as
 with ctfs_instore_mks as (
 SELECT *,
@@ -222,7 +221,7 @@ FROM (
           substr(trim(retrieval_reference_nr), 5, 3) AS register_no,
           substr(trim(retrieval_reference_nr), 8, 5) AS tran_no
     FROM
-        bw_customer_analytics2.prd_ctfs_total_marks_detail
+         ${BW}.${ENV}_ctfs_total_marks_detail
     WHERE  substr(cia_store_num, 2, 3) != '344'
     ) CTFS
 ),
@@ -241,7 +240,7 @@ FROM (
           '999' AS register_no,
           cast(hybris_order_nbr as string) AS tran_no
     FROM
-        bw_customer_analytics2.prd_ctfs_total_marks_detail
+         ${BW}.${ENV}_ctfs_total_marks_detail
     WHERE substr(cia_store_num, 2, 3) = '344'
     AND ctfs_transtype not in ('SALE', 'DEFERRED SALE')
     ) CTFS
@@ -261,7 +260,7 @@ FROM (
           '999' AS register_no,
           cast(hybris_order_nbr as string) AS tran_no
     FROM
-        bw_customer_analytics2.prd_ctfs_total_marks_detail
+         ${BW}.${ENV}_ctfs_total_marks_detail
     WHERE substr(cia_store_num, 2, 3) = '344'
     AND ctfs_transtype in ('SALE', 'DEFERRED SALE')
     ) CTFS
@@ -324,8 +323,8 @@ ctfs_banner,ctfs_trans_dt,cia_store_num,hybris_order_nbr,pos_trans_num,ctfs_stor
 ;
 ----------------------------------------------------------------------------------
 
-drop table if exists bw_customer_analytics2.prd_ctfs_stg_ctp_detail;
-create table bw_customer_analytics2.prd_ctfs_stg_ctp_detail
+drop table if exists  ${BW}.${ENV}_ctfs_stg_ctp_detail;
+create table  ${BW}.${ENV}_ctfs_stg_ctp_detail
 as
 with base as (
       select
@@ -340,7 +339,7 @@ with base as (
               tokens_col,
               lpad(ctfs_seq_num, 4, '0') as ctfs_seq_num_md5
         from
-            bw_customer_analytics2.prd_ctfs_total_ctp_detail
+             ${BW}.${ENV}_ctfs_total_ctp_detail
         LATERAL VIEW explode(tender_details) a AS tender_details_col
         LATERAL VIEW explode(tokens) b AS tokens_col
 )

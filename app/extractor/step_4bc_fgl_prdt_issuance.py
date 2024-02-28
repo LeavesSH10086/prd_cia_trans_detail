@@ -1,5 +1,5 @@
 # Testing:
-# spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/css_development/step_4_fgl_mks_prdt_issuance.py O 20220228000000 15 120
+# spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py O 20231205000000 50 350 qat
 
 import sys, os
 
@@ -10,18 +10,25 @@ from pyspark.sql.functions import *
 from pyspark.sql.functions import length as str_length
 from datetime import datetime, timedelta
 from pyspark.sql.window import Window
-from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType
+from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType, MapType
 import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 
 class BuildTransactionSku:
@@ -120,6 +127,7 @@ class BuildTransactionSku:
                          col('store_fsa').cast(StringType()),
                          col('division_cd').cast(StringType()),
                          col('lob_cd').cast(StringType()),
+                         lit(None).cast(StringType()).alias('alt_lob_cd'),
                          col('sub_lob_cd').cast(StringType()),
                          col('category_cd').cast(StringType()),
                          col('subcategory_cd').cast(StringType()),
@@ -134,6 +142,12 @@ class BuildTransactionSku:
                          col('loyaltycurrency_redeemed').cast(DoubleType()),
                          col('tokens').cast(ArrayType(StringType())),
                          col('lms_transaction_hash_ctfs').cast(ArrayType(StringType())),
+                         col('gift_card_redeem_flag').cast(StringType()),
+                         col('gift_card_redeem_details'),
+                         col('gift_card_purchase_flag').cast(StringType()),
+                         col('gift_card_purchase_details'),
+                         col('coupon_flag').cast(StringType()),
+                         col('coupon_details'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType())
@@ -526,7 +540,8 @@ class BuildTransactionSku:
                                     'PHL' as banner,
                                     cast(bu_store_num as int) as bu_store_num
                                 from 
-                                    bw_customer_analytics2.prd_phl_ctfs_store_mapping""")
+                                    {tbl}"""
+                               .format(tbl=constants.PHL_CTFS_STORE_MAP))
 
         store_lookup = (store
                         .join(store_mapping,
@@ -701,7 +716,7 @@ class BuildTransactionSku:
                     main.exchange_flag,
                     main.exchange_sales,
                     main.tokens,
-                    main.lms_transaction_hash_ctfs          
+                    main.lms_transaction_hash_ctfs
             from  
             {tbl} as main 
             left join 
@@ -750,7 +765,7 @@ class BuildTransactionSku:
                 final.lms_transaction_hash_ctfs
                 from final
 
-            """.format(tbl=constants.FGL_CSS_POS_STG_HASH,
+            """.format(tbl=constants.FGL_CSS_POS_STG_HASH[env_code],
                        start_dt=start_date,
                        end_dt=self.new_batch_dt)
         )
@@ -860,7 +875,7 @@ class BuildTransactionSku:
         and pos.line_action = ecomm.line_action
 
         """.format(
-            tbl=constants.FGL_AUDITWORKS_POS_STG_HASH,
+            tbl=constants.FGL_AUDITWORKS_POS_STG_HASH[env_code],
             start_dt=self.last_batch_dt,
             end_dt=end_dt))
                           .drop('quantity')
@@ -1247,7 +1262,7 @@ class BuildTransactionSku:
             or 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
             )
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1282,7 +1297,7 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd like 'Transaction%')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1316,13 +1331,55 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
         )
 
         return ectm_redeem
+
+    def get_coupon(self):
+        df_coupon = (hc.sql(
+            """
+            select 
+            transaction_id,
+            coupon_flag as coupon_flag_stg,
+            coupon_details
+            from 
+            {tbl}
+            """.format(tbl=constants.FGL_COUPON_DETAIL[env_code])
+        )
+        )
+        return df_coupon
+
+    def get_gift_redeem(self):
+        df_gift_redeem = (hc.sql(
+            """
+            select 
+            transaction_id,
+            gift_card_redeem_flag as gift_card_redeem_flag_stg,
+            gift_card_redeem_details
+            from 
+            {tbl}
+            """.format(tbl=constants.FGL_GIFT_REDEEM_DETAIL[env_code])
+        )
+        )
+        return df_gift_redeem
+
+    def get_gift_purchase(self):
+        df_gift_purchase = (hc.sql(
+            """
+            select 
+            transaction_id,
+            gift_card_purchase_flag as gift_card_purchase_flag_stg,
+            gift_card_purchase_details
+            from 
+            {tbl}
+            """.format(tbl=constants.FGL_GIFT_PURCHASE_DETAIL[env_code])
+        )
+        )
+        return df_gift_purchase
 
     def trigger_func(self):
 
@@ -1558,6 +1615,14 @@ class BuildTransactionSku:
         pos.cache()
         pos.count()
 
+        # (pos
+        #      .write
+        #      .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_pos_tbl',
+        #                   format='orc',
+        #                   mode='overwrite',
+        #                   path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_pos_tbl')
+        # )
+
         # pos.filter(col('lms_transaction_id') == lit('SPC4238010320190101000003129')).show(10, False)
         ectm_product = self.lms_ectm_product()
         ectm_other = self.lms_ectm_other()
@@ -1653,13 +1718,26 @@ class BuildTransactionSku:
                           .select(col_other)
                           .groupBy(col_other1)
                           .agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
-                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
-                                   'other_loyaltycurrency_earned'),
-                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
-                                   'loyaltycurrency_redeemed')
-                               )
+                              sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
+                                  'other_loyaltycurrency_earned'),
+                              sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
+                                  'loyaltycurrency_redeemed')
+                              )
                           .drop('dummy_product_number')
                           )
+
+        #
+        # (other_issuance
+        #  .write
+        #  .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl_other_issuance',
+        #               format='orc',
+        #               mode='overwrite',
+        #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_other_issuance')
+        # )
+
+        df_coupon = self.get_coupon()
+        df_gift_redeem = self.get_gift_redeem()
+        df_gift_purchase = self.get_gift_purchase()
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
@@ -1678,8 +1756,33 @@ class BuildTransactionSku:
                   .withColumn('loyalty_card_num', max('tmp').over(w))
                   .withColumn("p_trans_dateid",
                               (regexp_replace(col("transaction_date"), '\-', '').substr(1, 8)))
-                  .select(*self.col_list
-                          )
+                  .join(df_coupon,
+                        [other_issuance['pos_transaction_id'] == df_coupon['transaction_id']],
+                        'left')
+                  .withColumn("coupon_flag",
+                            when(df_coupon['coupon_flag_stg'] == lit('Y'), lit('Y'))
+                            .otherwise(lit('N'))
+                            )
+                  .withColumn("coupon_details", df_coupon['coupon_details'])
+                  .join(df_gift_redeem,
+                        [other_issuance['pos_transaction_id'] == df_gift_redeem['transaction_id']],
+                        'left'
+                        )
+                  .withColumn("gift_card_redeem_flag",
+                        when(df_gift_redeem['gift_card_redeem_flag_stg'] == lit('Y'), lit('Y'))
+                        .otherwise(lit('N'))
+                        )
+                  .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
+                  .join(df_gift_purchase,
+                        [other_issuance['pos_transaction_id'] == df_gift_purchase['transaction_id']],
+                        'left'
+                        )
+                  .withColumn("gift_card_purchase_flag",
+                              when(df_gift_purchase['gift_card_purchase_flag_stg'] == lit('Y'), lit('Y'))
+                              .otherwise(lit('N'))
+                              )
+                  .withColumn("gift_card_purchase_details", df_gift_purchase['gift_card_purchase_details'])
+                  .select(*self.col_list)
                   )
 
         return detail
@@ -1712,6 +1815,10 @@ if __name__ == '__main__':
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
 
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
+
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
     conf.set("spark.dynamicAllocation.minExecutors", minExecutors)
@@ -1743,11 +1850,11 @@ if __name__ == '__main__':
     ################################################################################################################
     # (product_issuance
     #  .write
-    #  .saveAsTable('bw_customer_analytics2.ay_test_product_issuance_fgl',
+    #  .saveAsTable('bw_customer_analytics2.hz_test_gc_coupon_fgl',
     #               format='orc',
     #               mode='overwrite',
-    #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/ay_test_product_issuance_fgl')
-    #  )
+    #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl')
+    # )
 
     # Checked & founded ...
 
@@ -1755,7 +1862,7 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.split('.')
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].split('.')
 
     if load_type == 'O':
         suffix = ''
@@ -1772,14 +1879,12 @@ if __name__ == '__main__':
      .write.mode(mode)
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
-     #          .format(tblname=tblname.lower())))
      .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-              .format(tblname=tblname.lower(), suf=suffix)))
+             .format(tblname=tblname.lower(), suf=suffix)))
 
     print('IT GETS HERE')
     #
-    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL, suffix=suffix))
+    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL[env_code], suffix=suffix))
 
     sc.stop()
 

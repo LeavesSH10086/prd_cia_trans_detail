@@ -1,11 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1c_fgl_css_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2023-07-26' --hivevar NEW_BATCH_DT='2023-08-30'
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1c_fgl_css_setup.hql --hivevar 'BW=bw_customer_analytics2' --hivevar LAST_BATCH_DT=2023-12-05 --hivevar NEW_BATCH_DT=2023-12-12 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_css_pos_detail_tmp;
+drop table if exists ${BW}.${ENV}_css_pos_detail_tmp;
 
-create table ${BW}.prd_css_pos_detail_tmp as
+create table ${BW}.${ENV}_css_pos_detail_tmp as
 
 with txn as (
 select
@@ -379,9 +379,9 @@ on  agg_item.transaction_id = ecom_org.transaction_id
 ----------------- Prepare for CIA -------------------------------
 --
 --
-drop view if exists ${BW}.prd_css_tmp_pos_detail_fgl;
+drop view if exists ${BW}.${ENV}_css_tmp_pos_detail_fgl;
 
-create view ${BW}.prd_css_tmp_pos_detail_fgl as
+create view ${BW}.${ENV}_css_tmp_pos_detail_fgl as
 with main_t as (
 select
 main.retail_store_number as store_num,
@@ -426,7 +426,7 @@ CASE
     WHEN main.sales = 0  THEN 'Z'
     ELSE 'U' END AS check_flag
 from
-    ${BW}.prd_css_pos_detail_tmp as main
+    ${BW}.${ENV}_css_pos_detail_tmp as main
     ),
 
 stg_t as (
@@ -504,8 +504,115 @@ select
         when check_flag='N' then 0
         else sales end as exchange_sales
 from stg_t
+;
 
 
+
+
+
+
+--------------------gift card and coupon--------------------
+drop table if exists ${BW}.${ENV}_fgl_gift_redeem_details;
+
+create table ${BW}.${ENV}_fgl_gift_redeem_details as
+select
+        gift.transaction_date,
+        tender.transaction_id,
+        "Y" as gift_card_redeem_flag,
+        collect_set(
+            map(
+                "tender_uid", gift.tender_transaction_uid,
+                "amount_spent", cast(tender.tender_amount as string),
+                "remaining_balance", cast(gift.remaining_balance as string),
+--              "authorization_num", cast(gift.authorization_code as string),
+                "card_entry_method", cast(gift.card_entry_method_type as string)
+            )
+        ) as gift_card_redeem_details
+    from
+        (
+        select
+            tender_transaction_uid,
+            transaction_date,
+            authorization_code,
+            remaining_balance,
+            card_entry_method_type
+        from
+            fgl_css_financial_encrypted_raw_plus.txn_tender_gift_card
+        where
+                transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+            and
+                authorization_code is not null
+        ) gift
+    inner join
+        (
+        select
+        tender_transaction_uid,
+        tender_amount,
+        transaction_id,
+        transaction_date
+        from
+            fgl_css_financial_encrypted_raw_plus.txn_tender
+        where
+                transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+            and
+                tender_code = "GIFT_CARD"
+            and
+                tender_amount > 0
+        ) tender
+    on gift.tender_transaction_uid = tender.tender_transaction_uid
+    and gift.transaction_date = tender.transaction_date
+    group by gift.transaction_date, tender.transaction_id;
+
+drop table if exists ${BW}.${ENV}_fgl_gift_purchase_details;
+
+create table ${BW}.${ENV}_fgl_gift_purchase_details as
+    select
+        transaction_date,
+        transaction_id,
+        "Y" as gift_card_purchase_flag,
+        collect_set(
+            map (
+                "gift_card_num", cast(gift_card_nr as string),
+                "init_balance", cast(gift_card_init_balance as string),
+--              "authorization_num", cast(gift_card_auth_code as string),
+                "card_upc_number", cast(card_upc_number as string),
+                "card_entry_method_type", cast(card_entry_method_type as string)
+            )
+        ) as gift_card_purchase_details
+    from
+        fgl_css_financial_encrypted_raw_plus.retail_txn_line_item
+    where
+            transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+        and
+            item_usage_code = "GIFT_CARD"
+    group by transaction_date, transaction_id ;
+
+drop table if exists ${BW}.${ENV}_fgl_coupon_details;
+
+create table ${BW}.${ENV}_fgl_coupon_details as
+ select
+        transaction_id, transaction_date,
+        case
+            when coupon.coupon_code is not null then "Y"
+            else "N"
+        end as coupon_flag,
+        collect_set(
+            map (
+                'coupon_code',cast(coupon.coupon_code as string),
+                'txn_applied_coupon_uid',cast(coupon.txn_applied_coupon_uid as string)
+            )
+        ) as coupon_details
+    from
+        fgl_css_financial_encrypted_raw_plus.txn_applied_coupon as coupon
+    where
+        transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+    group by
+        transaction_id,
+        transaction_date,
+        case
+            when coupon.coupon_code is not null then "Y"
+            else "N"
+        end;
 ------------------------prdupcee------------------
 
 -- DROP TABLE IF EXISTS ${BW}.prd_d_prdupcee_org;

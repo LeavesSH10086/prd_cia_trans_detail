@@ -11,10 +11,11 @@
 -- Test issuance:
 -- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/issuance_fix/step_1_fgl_auditworks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20220101000000 --hivevar NEW_BATCH_TS=20220401000000
 -- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1b_fgl_auditworks_setup.hql.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20230726000000 --hivevar NEW_BATCH_TS=20230830000000
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1b_fgl_auditworks_setup.hql --hivevar 'BW=bw_customer_analytics2' --hivevar BATCH_START_TS=20231205000000 --hivevar NEW_BATCH_TS=20231212000000 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_d_av_transaction_header;
-create table ${BW}.prd_d_av_transaction_header as
+drop table if exists ${BW}.${ENV}_d_av_transaction_header;
+create table ${BW}.${ENV}_d_av_transaction_header as
 SELECT
 *,
 ROW_NUMBER() OVER (PARTITION BY av_transaction_id ORDER BY partition_batch_ts desc) as o_rn
@@ -24,8 +25,8 @@ where
   and a.TRANSACTION_VOID_FLAG < 1;
 
 
-drop table if exists ${BW}.prd_d_av_transaction_line;
-create table ${BW}.prd_d_av_transaction_line as
+drop table if exists ${BW}.${ENV}_d_av_transaction_line;
+create table ${BW}.${ENV}_d_av_transaction_line as
 select
 *,
 max(partition_batch_ts) OVER (PARTITION BY av_transaction_id ORDER BY partition_batch_ts desc) as latest_partition_batch_ts
@@ -37,17 +38,17 @@ from  fgl_auditworks_encrypted_raw.av_transaction_line  b
             and b.line_void_flag = 0
             and b.VOIDING_REVERSAL_FLAG = 1;
 
-drop table if exists ${BW}.prd_d_av_merchandise_detail;
-create table ${BW}.prd_d_av_merchandise_detail as
+drop table if exists ${BW}.${ENV}_d_av_merchandise_detail;
+create table ${BW}.${ENV}_d_av_merchandise_detail as
 select *,
             max(partition_batch_ts) over (partition by av_transaction_id) as latest_partition_batch_ts
      from fgl_auditworks_unencrypted_raw.av_merchandise_detail
      where partition_batch_ts >=  ${BATCH_START_TS};
 
 
-drop table if exists ${BW}.prd_d_tmp_fgl_pos_detail;
+drop table if exists ${BW}.${ENV}_d_tmp_fgl_pos_detail;
 
-create table ${BW}.prd_d_tmp_fgl_pos_detail as
+create table ${BW}.${ENV}_d_tmp_fgl_pos_detail as
         select store.*,
              regexp_replace(trim(prd.pos_identifier), '^0+','') as product_num,
              regexp_replace(cast(prd.upc_no as string), '^0+','') as upc_no,
@@ -92,8 +93,8 @@ create table ${BW}.prd_d_tmp_fgl_pos_detail as
                 , b.gross_line_amount
                 , b.pos_discount_amount
                 , b.line_id
-            from ${BW}.prd_d_av_transaction_header a
-                join (select * from ${BW}.prd_d_av_transaction_line where partition_batch_ts = latest_partition_batch_ts) b
+            from ${BW}.${ENV}_d_av_transaction_header a
+                join (select * from ${BW}.${ENV}_d_av_transaction_line where partition_batch_ts = latest_partition_batch_ts) b
                 on a.av_transaction_id = b.av_transaction_id
             where a.o_rn = 1
             and b.line_object_type = 1
@@ -104,14 +105,14 @@ create table ${BW}.prd_d_tmp_fgl_pos_detail as
             and b.line_void_flag = 0
             and b.VOIDING_REVERSAL_FLAG = 1
             ) store
-        left join (select * from ${BW}.prd_d_av_merchandise_detail where latest_partition_batch_ts = partition_batch_ts) prd
+        left join (select * from ${BW}.${ENV}_d_av_merchandise_detail where latest_partition_batch_ts = partition_batch_ts) prd
         on store.transaction_id=prd.av_transaction_id and store.line_id=prd.line_id
         where prd.partition_batch_ts >= ${BATCH_START_TS} and  prd.partition_batch_ts <= 21000101000000
         and prd.units < 10000
         and prd.pos_identifier_type = 1
         ;
 
-create or replace view ${BW}.prd_d_v_tmp_pos_detail_fgl as
+create or replace view ${BW}.${ENV}_d_v_tmp_pos_detail_fgl as
 with main_t as (
 select store_num,
     transaction_id,
@@ -136,7 +137,7 @@ select store_num,
     partition_batch_ts
 , cast(sum(a.quantity) as double) as units
 , round(cast(sum(a.sales) as double), 2) as sales
-from ${BW}.prd_d_tmp_fgl_pos_detail a
+from ${BW}.${ENV}_d_tmp_fgl_pos_detail a
 GROUP BY store_num,
     transaction_id,
     pos_str,
@@ -258,7 +259,7 @@ select
 
 
 
--- create or replace view ${BW}.prd_d_v_tmp_pos_detail_fgl as
+-- create or replace view ${BW}.${ENV}_d_v_tmp_pos_detail_fgl as
 --     select store_num,
 --             transaction_id,
 --             pos_str,
@@ -282,7 +283,7 @@ select
 --             partition_batch_ts
 --         , cast(sum(a.quantity) as double) as units
 --         , round(cast(sum(a.sales) as double), 2) as sales
---     from ${BW}.prd_d_tmp_fgl_pos_detail a
+--     from ${BW}.${ENV}_d_tmp_fgl_pos_detail a
 --     GROUP BY store_num,
 --             transaction_id,
 --             pos_str,
@@ -307,8 +308,8 @@ select
 --     ;
 
 
-DROP TABLE IF EXISTS ${BW}.prd_d_prdupcee;
-create table ${BW}.prd_d_prdupcee as
+DROP TABLE IF EXISTS ${BW}.${ENV}_d_prdupcee;
+create table ${BW}.${ENV}_d_prdupcee as
 select  *
 from (select *,
     max(partition_batch_ts)  OVER (PARTITION BY prd_upc, prd_lvl_child) as max_pdate

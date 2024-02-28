@@ -1,11 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Test issuance:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1d_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT='2023-08-20' --hivevar NEW_BATCH_DT='2023-08-29'
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1d_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-12-05 --hivevar NEW_BATCH_DT=2023-12-12 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_stg_mks_pos_detail;
+drop table if exists ${BW}.${ENV}_stg_mks_pos_detail;
 
-create table ${BW}.prd_stg_mks_pos_detail as
+create table ${BW}.${ENV}_stg_mks_pos_detail as
 with ecom_txn as (
 select
     distinct
@@ -61,6 +61,7 @@ select
     main.transaction_date,
     main.transaction_tm,
     main.source_transaction_num as pos_transaction_id,
+    main.pos_transaction_id as transaction_id,
     main.register_num,
     main.cashier_num,
     main.tran_seq_num,
@@ -134,6 +135,7 @@ select
     product_num,
     store_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -163,6 +165,7 @@ select
     product_num,
     store_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -189,6 +192,7 @@ stg_t as (
     product_num,
     store_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -224,6 +228,7 @@ stg_t_2 as (
     product_num,
     store_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -255,6 +260,7 @@ select
     product_num,
     store_num,
     pos_transaction_id,
+    transaction_id,
     register_num,
     transaction_date,
     ecomm_flag,
@@ -281,4 +287,70 @@ select
         when check_flag='N' then 0
         else sales
     end as exchange_sales
-from stg_t_2
+from stg_t_2;
+
+
+--------------------gift card and coupon--------------------
+drop table if exists ${BW}.${ENV}_mks_gift_redeem_details;
+
+create table ${BW}.${ENV}_mks_gift_redeem_details as
+
+select
+    transaction,
+    "Y" as gift_card_redeem_flag,
+    collect_set(
+        map (
+            "tender_uid", tender_uid,
+            "amount_spent", cast(amount as string),
+            "gift_card_num", gc_card_number
+        )
+    ) as gift_card_redeem_details
+from mks_css_encrypted_raw.tender
+where
+    from_unixtime(unix_timestamp(cast(transaction_date as string), "yyyyMMdd"), "yyyy-MM-dd") between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+    and tender_type = "GiftCard"
+    and amount > 0
+group by transaction
+;
+
+
+drop table if exists ${BW}.${ENV}_mks_gift_purchase_details;
+
+create table ${BW}.${ENV}_mks_gift_purchase_details as
+
+select
+    a.transaction,
+    "Y" as gift_card_purchase_flag,
+    collect_set(
+        map (
+            "gift_card_num", a.gift_card_nr,
+            "init_balance", cast(a.gift_card_init_balance as string),
+            "actual_price", cast(a.actual_price as string)
+        )
+    ) as gift_card_purchase_details
+from (
+    select
+        transaction,
+        gift_card_nr,
+        gift_card_init_balance,
+        actual_price,
+        row_number() over (partition by transaction, finish_date_time order by partition_batch_ts desc) as rn
+    from mks_css_encrypted_raw.product_line_item
+    where substr(partition_batch_ts, 1, 8) >= regexp_replace('${LAST_BATCH_DT}', '-', '')
+    and substr(finish_date_time, 1, 10) between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+    and gift_card_nr is not null
+    and gift_card_init_balance > 0
+) a
+where a.rn = 1
+group by transaction
+;
+
+
+drop table if exists ${BW}.${ENV}_mks_coupon_details;
+
+create table ${BW}.${ENV}_mks_coupon_details (
+    transaction string,
+    coupon_flag string,
+    coupon_details string
+);
+

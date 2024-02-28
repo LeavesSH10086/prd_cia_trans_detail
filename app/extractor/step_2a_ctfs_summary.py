@@ -1,6 +1,6 @@
 """
 TEST:
-spark-submit --master yarn /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/extractor/step_2a_ctfs_summary.py 20230820000000 False 35 250
+spark-submit --master yarn /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_2a_ctfs_summary.py 20231205000000 False 35 250 qat
 
 """
 import sys, os
@@ -18,13 +18,19 @@ from datetime import datetime, timedelta
 from pyspark.sql.types import StringType, IntegerType
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-
 
 
 
@@ -655,6 +661,9 @@ if __name__ == '__main__':
     maxExecutors = int(sys.argv[4])
     initial_load = (str.lower(sys.argv[2]) =='true')
     last_batch_ts = sys.argv[1]
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
 
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
@@ -677,8 +686,6 @@ if __name__ == '__main__':
 
     hc = HiveContext(sc)
 
-
-
     hc.setConf("hive.exec.dynamic.partition", "true")
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
     hc.sql("SET hive.mapred.supports.subdirectories=true")
@@ -690,75 +697,75 @@ if __name__ == '__main__':
 
     constants = CiaTransDetailConfig()
 
-    dbname, tblname = constants.MARKS_CTFS_SUMMARY.split('.')
+    dbname, tblname = constants.MARKS_CTFS_SUMMARY[env_code].split('.')
     grp_totals_marks_df = BuildMarksCarTransSummary(last_batch_ts).marks_car_trans()
 
     (grp_totals_marks_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_marks_detail")
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_marks_detail".format(env_code=env_code))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.MARKS_CTFS_SUMMARY))
+     .saveAsTable(constants.MARKS_CTFS_SUMMARY[env_code]))
 
     print("*" * 80)
     print("*starting FGL CTFS summary")
     print("*" * 80)
 
-    dbname, tblname = constants.FGL_CTFS_SUMMARY.split('.')
+    dbname, tblname = constants.FGL_CTFS_SUMMARY[env_code].split('.')
     grp_totals_fgl_df = BuildFGLCarTransSummary(last_batch_ts).fgl_car_trans()
 
     (grp_totals_fgl_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_fgl_detail")
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_fgl_detail".format(env_code=env_code))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.FGL_CTFS_SUMMARY))
+     .saveAsTable(constants.FGL_CTFS_SUMMARY[env_code]))
 
     print("*" * 80)
     print("*starting FGL Franchise CTFS summary")
     print("*" * 80)
 
-    dbname, tblname = constants.FGLF_CTFS_SUMMARY.split('.')
+    dbname, tblname = constants.FGLF_CTFS_SUMMARY[env_code].split('.')
     grp_totals_fglf_df = BuildFGLFranchiseCarTransSummary(initial_load, last_batch_ts).fglf_car_trans()
 
     (grp_totals_fglf_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_fglf_detail")
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_fglf_detail".format(env_code=env_code))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.FGLF_CTFS_SUMMARY))
+     .saveAsTable(constants.FGLF_CTFS_SUMMARY[env_code]))
 
     print("*" * 80)
     print("*starting CTP CTFS summary")
     print("*" * 80)
 
-    dbname, tblname = constants.CTP_CTFS_SUMMARY.split('.')
+    dbname, tblname = constants.CTP_CTFS_SUMMARY[env_code].split('.')
     grp_totals_ctp_df = BuildCTPCarTransSummary(last_batch_ts).ctp_car_trans()
 
     (grp_totals_ctp_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_ctp_detail")
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_ctp_detail".format(env_code=env_code))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.CTP_CTFS_SUMMARY))
+     .saveAsTable(constants.CTP_CTFS_SUMMARY[env_code]))
 
     print("*" * 80)
     print("*starting CTR CTFS summary")
     print("*" * 80)
 
-    dbname, tblname = constants.CTR_CTFS_SUMMARY.split('.')
+    dbname, tblname = constants.CTR_CTFS_SUMMARY[env_code].split('.')
     grp_totals_ctr_df = BuildCTRCarTransSummary(initial_load, last_batch_ts).ctr_car_trans()
 
     (grp_totals_ctr_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/prd_ctfs_total_ctr_detail")
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_ctr_detail".format(env_code=env_code))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable(constants.CTR_CTFS_SUMMARY))
+     .saveAsTable(constants.CTR_CTFS_SUMMARY[env_code]))
 
     sc.stop()

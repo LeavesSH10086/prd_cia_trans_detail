@@ -1,6 +1,5 @@
 """
-spark-submit --master yarn ~/BV_code/BV_transaction_detail/step3_other_banner_product_issuance.py  True 20171207000000 >~/BV_code/BV_transaction_detail/step1_lms_bonus_reference.log
-
+spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4f_ctp_prdt_issuance.py O 20231205000000 50 350 qat
 """
 # import constants
 # import utils
@@ -21,12 +20,20 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+# from app.configuration.constants import CiaTransDetailConfig
+# from app.transformer import utils
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.constants import CiaTransDetailConfig
+from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 class BuildTransactionSku:
     def __init__(self, load_type, last_batch_ts):
@@ -177,6 +184,7 @@ class BuildTransactionSku:
                          col('store_fsa').cast(StringType()),
                          col('division_cd').cast(StringType()),
                          col('lob_cd').cast(StringType()),
+                         lit(None).cast(StringType()).alias('alt_lob_cd'),
                          col('sub_lob_cd').cast(StringType()),
                          col('category_cd').cast(StringType()),
                          col('subcategory_cd').cast(StringType()),
@@ -191,6 +199,12 @@ class BuildTransactionSku:
                          col('loyaltycurrency_redeemed').cast(DoubleType()),
                          col('tokens').cast(ArrayType(StringType())),
                          col('lms_transaction_hash_ctfs').cast(ArrayType(StringType())),
+                         col('gift_card_redeem_flag').cast(StringType()),
+                         col('gift_card_redeem_details'),
+                         col('gift_card_purchase_flag').cast(StringType()),
+                         col('gift_card_purchase_details'),
+                         col('coupon_flag').cast(StringType()),
+                         col('coupon_details'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType())
@@ -338,7 +352,7 @@ class BuildTransactionSku:
                         transaction_date between '{start_dt}' and '{end_dt}'
                         """.format(start_dt=self.last_batch_dt,
                                    end_dt=self.new_batch_dt,
-                                   tbl=constants.CTP_POS_STG_HASH)
+                                   tbl=constants.CTP_POS_STG_HASH[env_code])
                                      ))
 
             if self.load_type == 'D':
@@ -884,6 +898,12 @@ class BuildTransactionSku:
                         .withColumn('tmp',
                                     coalesce(ctp_product_issuance['cardnumber1'], ctp_other_issuance['cardnumber']))
                         .withColumn('loyalty_card_num', max('tmp').over(w))
+                        .withColumn('coupon_flag', lit(None).cast(StringType()))
+                        .withColumn("coupon_details", lit(None).cast(StringType()))
+                        .withColumn('gift_card_redeem_flag', lit(None).cast(StringType()))
+                        .withColumn("gift_card_redeem_details", lit(None).cast(StringType()))
+                        .withColumn('gift_card_purchase_flag', lit(None).cast(StringType()))
+                        .withColumn("gift_card_purchase_details", lit(None).cast(StringType()))
                         .select(*self.col_list
                                 )
                         )
@@ -906,6 +926,10 @@ if __name__ == '__main__':
     maxExecutors = int(sys.argv[4])
     load_type = str.upper(sys.argv[1])
     last_batch_ts = sys.argv[2]
+
+    print("Environment Variables: {}".format(sys.argv[5]))
+    # ENV: prd / qat
+    env_code = sys.argv[5]
 
     conf.set("spark.shuffle.service.enabled", True)
     conf.set("spark.dynamicAllocation.enabled", True)
@@ -960,7 +984,7 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
-    dbname, tblname = constants.TRANSACTION_DETAIL.lower().split('.')
+    dbname, tblname = constants.TRANSACTION_DETAIL[env_code].lower().split('.')
 
     if load_type == 'O':
         suffix = ''

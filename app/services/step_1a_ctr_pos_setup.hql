@@ -1,11 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Test:
--- beeline -f /home/yanwy.weiran/projects/prd_cia_trans_detail/hql_workspace/backfill_toolkit/ctr_v3/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-08-20 --hivevar NEW_BATCH_DT=2023-08-29
+-- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-12-05 --hivevar NEW_BATCH_DT=2023-12-12 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.prd_ctr_pos_detail;
+drop table if exists ${BW}.${ENV}_ctr_pos_detail;
 
-create table ${BW}.prd_ctr_pos_detail as
+create table ${BW}.${ENV}_ctr_pos_detail as
 
 with main_t as (
     select
@@ -30,6 +30,7 @@ with main_t as (
     coupons_in_amt,-- coupons_recvd,
 
     lms_transaction_id,
+    pos_transaction_id,
     loyalty_card_num,
     entry_method,
     offline_ind,
@@ -73,6 +74,7 @@ with main_t as (
     coupons_in_amt,-- coupons_recvd,
 
     lms_transaction_id,
+    pos_transaction_id,
     loyalty_card_num,
     entry_method,
     offline_ind,
@@ -114,6 +116,7 @@ store as (
      select distinct
     -- case when cast(trim(a.store_num) as int) in {list} then 'PTY' else 'CTR' end as banner,
     a.lms_transaction_id as lms_id,
+    a.pos_transaction_id,
     a.loyalty_card_num,
     cast(null as string) as upc,
     a.store_num,
@@ -171,6 +174,7 @@ shop as (
     select distinct
     -- case when cast(trim(a.store_num) as int) in {list} then 'PTY' else 'CTR' end as banner,
     a.lms_transaction_id as lms_id,
+    a.pos_transaction_id,
     a.loyalty_card_num,
     cast(null as string) as upc,
     a.store_num,
@@ -225,6 +229,7 @@ shop as (
 agg_t as (
     select
     a.lms_transaction_id as lms_id,
+    a.pos_transaction_id,
     a.loyalty_card_num,
     b.upc_num,
     a.store_num,
@@ -319,6 +324,7 @@ agg_t as (
     a.cashier_num,
     a.cash_register_seq_num,
     a.lms_transaction_id,
+    a.pos_transaction_id,
     a.loyalty_card_num,
     a.cashier_num,
     b.upc_num,
@@ -339,6 +345,7 @@ union_t as (
         select
         -- banner,
         lms_id,
+        pos_transaction_id,
         loyalty_card_num,
         upc_num as upc,
         store_num,
@@ -375,6 +382,7 @@ union_t as (
         select
         -- banner,
         lms_id,
+        pos_transaction_id,
         loyalty_card_num,
         upc,
         store_num,
@@ -411,6 +419,7 @@ union_t as (
     (
         select
         lms_id,
+        pos_transaction_id,
         loyalty_card_num,
         upc,
         store_num,
@@ -448,6 +457,7 @@ union_t as (
 stg_t as (
     select
     lms_id,
+    pos_transaction_id,
     loyalty_card_num,
     upc,
     store_num,
@@ -481,6 +491,7 @@ stg_t as (
 
 select
 lms_id,
+pos_transaction_id,
 loyalty_card_num,
 upc,
 lpad(store_num,5,'0') as store_num,
@@ -512,4 +523,31 @@ case when check_flag='N' then 0
 else sales end as exchange_sales
 from stg_t;
 
--- beeline -f /home/kanika.deepakparikh/workstation/dev/prd_cia_trans_detail/hql_workspace/ctr_pos_replace/ctr_eimv2.hql --hivevar LAST_BATCH_DT=2022-12-01 --hivevar NEW_BATCH_DT=2022-12-31
+
+--------------------gift card and coupon--------------------
+drop table if exists ${BW}.${ENV}_ctr_gift_redeem_details;
+
+create table ${BW}.${ENV}_ctr_gift_redeem_details as
+
+select
+    pos_transaction_id,
+    "Y" as gift_card_redeem_flag,
+    collect_set (
+        map(
+            "amount_spent", cast(tender_amt as string)
+            )
+        ) as gift_card_redeem_details
+from eim_encrypted.base_ctr_sales_tender_fct
+where transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+and tender_type_desc = "GIFT/PROMO CARD REDEMPTIONS"
+group by pos_transaction_id
+;
+
+
+drop table if exists ${BW}.${ENV}_ctr_coupon_details;
+
+create table ${BW}.${ENV}_ctr_coupon_details (
+    pos_transaction_id string,
+    coupon_flag string,
+    coupon_details string
+);
