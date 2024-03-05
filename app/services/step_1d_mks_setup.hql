@@ -351,6 +351,6 @@ drop table if exists ${BW}.${ENV}_mks_coupon_details;
 create table ${BW}.${ENV}_mks_coupon_details (
     transaction string,
     coupon_flag string,
-    coupon_details string
+    coupon_details array<map<string,string>>
 );
 

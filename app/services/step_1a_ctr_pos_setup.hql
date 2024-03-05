@@ -549,5 +549,5 @@ drop table if exists ${BW}.${ENV}_ctr_coupon_details;
 create table ${BW}.${ENV}_ctr_coupon_details (
     pos_transaction_id string,
     coupon_flag string,
-    coupon_details string
+    coupon_details array<map<string,string>>
 );
