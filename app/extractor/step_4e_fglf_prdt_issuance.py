@@ -33,6 +33,7 @@ sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 
+
 class BuildTransactionSku:
     def __init__(self, load_type, last_batch_ts):
         """
