@@ -15,24 +15,24 @@ from pyspark.sql import HiveContext
 from pyspark.sql.functions import *
 from datetime import datetime, timedelta
 from pyspark.sql.window import Window
-from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType
+from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType, MapType
 import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-### For QAT
-# sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 # from app.configuration.config import CiaTransDetailConfig
 # from app.transformer import utils
-# sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
 # sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+from app.configuration.config import CiaTransDetailConfig
+from app.transformer import utils
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 
 class BuildTransactionSku:
@@ -899,11 +899,11 @@ class BuildTransactionSku:
                                     coalesce(ctp_product_issuance['cardnumber1'], ctp_other_issuance['cardnumber']))
                         .withColumn('loyalty_card_num', max('tmp').over(w))
                         .withColumn('coupon_flag', lit(None).cast(StringType()))
-                        .withColumn("coupon_details", lit(None).cast(StringType()))
+                        .withColumn("coupon_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
                         .withColumn('gift_card_redeem_flag', lit(None).cast(StringType()))
-                        .withColumn("gift_card_redeem_details", lit(None).cast(StringType()))
+                        .withColumn("gift_card_redeem_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
                         .withColumn('gift_card_purchase_flag', lit(None).cast(StringType()))
-                        .withColumn("gift_card_purchase_details", lit(None).cast(StringType()))
+                        .withColumn("gift_card_purchase_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
                         .select(*self.col_list
                                 )
                         )

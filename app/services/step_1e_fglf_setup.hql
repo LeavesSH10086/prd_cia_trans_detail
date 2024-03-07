@@ -164,7 +164,7 @@ drop table if exists ${BW}.${ENV}_fglf_gift_redeem_details;
 create table ${BW}.${ENV}_fglf_gift_redeem_details (
     pos_transaction_id array<string>,
     gift_card_redeem_flag string,
-    gift_card_redeem_details string
+    gift_card_redeem_details array<map<string,string>>
 );
 
 
@@ -173,7 +173,7 @@ drop table if exists ${BW}.${ENV}_fglf_gift_purchase_details;
 create table ${BW}.${ENV}_fglf_gift_purchase_details (
     pos_transaction_id array<string>,
     gift_card_purchase_flag string,
-    gift_card_purchase_details string
+    gift_card_purchase_details array<map<string,string>>
 );
 
 
@@ -182,5 +182,5 @@ drop table if exists ${BW}.${ENV}_fglf_coupon_details;
 create table ${BW}.${ENV}_fglf_coupon_details (
     pos_transaction_id array<string>,
     coupon_flag string,
-    coupon_details string
+    coupon_details array<map<string,string>>
 );

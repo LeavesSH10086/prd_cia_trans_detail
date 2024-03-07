@@ -11,24 +11,25 @@ from pyspark.sql import HiveContext, SparkSession
 from pyspark.sql.functions import *
 from datetime import datetime, timedelta
 from pyspark.sql.window import Window
-from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType
+from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType, MapType
 import time
 
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
-### For QAT
-# sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+# sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 # from app.configuration.config import CiaTransDetailConfig
 # from app.transformer import utils
-# sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+# sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
 # sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+### For QAT
+sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+from app.configuration.config import CiaTransDetailConfig
+from app.transformer import utils
+sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+
 
 
 
@@ -968,7 +969,7 @@ class BuildTransactionSku:
                                     )
                         .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
                         .withColumn("gift_card_purchase_flag", lit(None).cast(StringType()))
-                        .withColumn("gift_card_purchase_details", lit(None).cast(StringType()))
+                        .withColumn("gift_card_purchase_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
                         .select(*self.col_list
                                 )
                         )
