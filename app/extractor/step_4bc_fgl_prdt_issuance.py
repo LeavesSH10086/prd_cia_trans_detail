@@ -287,7 +287,7 @@ class BuildTransactionSku:
         :return:
         """
         spc_tier_offercode = (hc.sql("""
-                select distinct 'FGL' as b, trim(bonuscode) as bonuscode , 'Y' as tier_flag
+                select distinct 'FGL' as b, trim(bonuscode) as bonuscode , 'tier offer' as offer_type
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
                 and banner IN ('SPC', 'ATM', 'PHL')
@@ -300,17 +300,35 @@ class BuildTransactionSku:
                               )
         ##### [20220915 Brand Offers]##################################################
         spc_brand_offercode = (hc.sql("""
-                               select distinct trim(bonuscode) as bonuscode , 'Y' as brand_flag
+                               select distinct trim(bonuscode) as bonuscode , 'brand offer' as offer_type
                                from epsilon_lms_unencrypted_raw.lms_bonus_reference
                                where record_type = 2
                                and banner IN ('SPC', 'ATM', 'PHL')
                                and keycode = 'BRAND'
+                               -- add variablefactor to exclude brand basket builder offer
+                               and variablefactor != 0
                                and rulestatus = 'A'
                                and bonusstatus = 'A'
                                and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                                and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                                """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                                )
+
+        #### Adding brand basket builder offer [Haoyi Zhang 2024/01/31]
+        spc_brand_basket_builder_offercode = (hc.sql(
+            """
+            select distinct trim(bonuscode) as bonuscode, 'brand basket builder offer' as offer_type
+            from epsilon_lms_unencrypted_raw.lms_bonus_reference
+            where record_type = 2
+            and banner IN ('SPC', 'ATM', 'PHL')
+            and upper(keycode) = 'BRAND'
+            and variablefactor = 0
+            and rulestatus = 'A'
+            and bonusstatus = 'A'
+            and to_date(substr(bonusend, 1, 10)) >= "{start_dt}"
+            and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}"
+            """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt)
+        ))
 
         bonus = (hc.sql("""select distinct 
                         case 
@@ -399,6 +417,20 @@ class BuildTransactionSku:
                      .withColumn('b', lit('FGL'))
                      )
 
+        #### Adding brand basket builder offer [Haoyi Zhang 2024/01/31]
+        fgl_brand_basket = (
+            bonus.join(spc_brand_basket_builder_offercode, 'bonuscode', 'inner')
+            .withColumn('product_level', lit('BRAND'))
+            .withColumn(
+                'brand_name_c',
+                when(
+                    upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", ""))
+                    .like("HELLYHANSEN%"), lit('HELLYHANSEN'))
+                .otherwise(upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")))
+            )
+            .withColumn('b', lit('FGL'))
+        )
+
         fgl_product = (self.fgl_product_dim.filter(col('prd_upc') != lit(''))
                        .withColumn('b', lit('FGL'))
                        # .withColumn('b', (when(col('upc_type').substr(1, 3) == 'PHL', 'PHL')
@@ -439,6 +471,7 @@ class BuildTransactionSku:
                    "variablefactor",
                    "calculationtype",
                    "product_tier",
+                   "offer_type",
                    'prd_upc', 'upc_type', 'product_number', 'product_level',
                    'DIVISION_CD', 'LOB_CD', 'SUB_LOB_CD', 'CATEGORY_CD',
                    'SUBCATEGORY_CD', 'FINELINE_CD', 'BRAND_NAME', 'SUB_BRAND_NAME', 'new_bonusend', 'new_ruleend']
@@ -475,6 +508,13 @@ class BuildTransactionSku:
                                          fgl_brand['b'] == product['b']])
                 .drop(product['b'])
                 .select(col_lst))
+        #### Adding brand basket builder offer [Haoyi Zhang 2024/01/31]
+        brnd_basket = (fgl_brand_basket.join(product,
+                                             [fgl_brand_basket['brand_name_c'] == product['brand_name_cleaned'],
+                                              fgl_brand_basket['b'] == product['b']])
+                       .drop(product['b'])
+                       .select(col_lst))
+
         ##### [20220915 Brand Offers]##################################################
         bonus_reference = (div
                            .unionByName(lob)
@@ -484,6 +524,7 @@ class BuildTransactionSku:
                            .unionByName(fl)
                            .unionByName(sku)
                            .unionByName(brnd)
+                           .unionByName(brnd_basket)
                            .withColumn('p_banner', col('banner'))
                            )
         ##### [20220915 Brand Offers]##################################################
@@ -1055,9 +1096,9 @@ class BuildTransactionSku:
         bonus_ref = self.lms_bonus_reference.drop('p_banner').filter(
             col('prd_upc') != lit(''))  # need to filter out empty prd_upc
 
-        col_lst = bonus_ref.columns + ['sku_trim', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber'
+        col_lst = bonus_ref.columns + ['sku_trim', 'cardnumber', 'originating_transnumber', 'transnumber',
                                        # ,'quantity', 'net_cost'
-            , 'product_status', 'transaction_date']
+                                       'product_status', 'transaction_date']
 
         bonus_sku = (sku_df.join(bonus_ref,
                                  [sku_df['sku_trim'] == bonus_ref['prd_upc'],
@@ -1180,15 +1221,15 @@ class BuildTransactionSku:
                      .withColumn("transactiontype", col('transactiontype_array')[0])
                      )
 
-        col_lst = bonus_sku.columns + ['originating_transnumber',
-                                       'earnedonvalue',
+        col_lst = bonus_sku.columns + ['earnedonvalue',
                                        'loyaltycurrency',
                                        'loyaltycurrency_redeemed',
                                        'transaction_datetime',
                                        'upc_prd_num',
                                        'p_trans_monthid',
                                        'transactiontype',
-                                       'banner']
+                                       'banner',
+                                       ]
 
         # point_dtl.filter(col('originating_transnumber') == lit('SPC4370010120190309000005682')).show(5, False)
 
@@ -1224,6 +1265,67 @@ class BuildTransactionSku:
         )
 
         return lms_product_issuance
+
+    def update_earned_on_value(self, lms_issuance, pos, offer_types):
+        """
+        This function is for calculating the earned on value by summing all eligible items' sales.
+
+        :param lms_issuance: An item level table containing the txn info + product upc num + bonuscode detail
+        :param pos: An item level table containing the transaction details from POS
+        :param offer_types: The type of offers' earned on value
+        :return: Same as lms_issuance table, with only the earned on value changed
+        """
+
+        select_cols = ['lms_transaction_id', 'cardnumber', 'transaction_date', 'product_bonuscode_detail_exploded',
+                       'upc_no', 'bonuscode', 'sales', 'quantity']
+        groupby_cols = ['lms_transaction_id', 'cardnumber', 'transaction_date', 'bonuscode']
+
+        earned_on_value_df = (
+            lms_issuance
+            .filter(col('offer_type').isin(offer_types))  # only get the bonus offers we want to replace
+            .drop('transaction_date')
+            .join(pos,
+                  [lms_issuance['ctc_join_key'] == pos['lms_transaction_id'],
+                   lms_issuance['upc_prd_num'] == pos['upc_no']],
+                  'inner')
+            .withColumn('bonuscode', lms_issuance['product_bonuscode_detail_exploded'].getItem('bonuscode'))
+            .select(select_cols)
+            .groupBy(groupby_cols)
+            .agg(sum(pos['sales']).alias('earned_on_value'),
+                 collect_list(pos['upc_no']).alias('sku_lst'))
+            .drop('cardnumber', 'transaction_date')
+        )
+
+        updated_lms_issuance = (
+            lms_issuance
+            .join(earned_on_value_df,
+                  [lms_issuance['ctc_join_key'] == earned_on_value_df['lms_transaction_id'],
+                   lms_issuance['product_bonuscode_detail_exploded'].getItem('bonuscode')
+                   == earned_on_value_df['bonuscode']],
+                  'left')
+            .withColumn('product_bonuscode_detail_exploded',
+                        when(earned_on_value_df['earned_on_value'].isNotNull()
+                             & (lms_issuance['product_bonuscode_detail_exploded'].getItem('earnedonvalue') == 0),
+                             create_map(
+                                 lit('bonuscode'),
+                                 lms_issuance['product_bonuscode_detail_exploded'].getItem('bonuscode'),
+
+                                 lit('loyaltycurrency_earned'),
+                                 lms_issuance['product_bonuscode_detail_exploded'].getItem('loyaltycurrency_earned'),
+
+                                 lit('earnedonvalue'),
+                                 earned_on_value_df['earned_on_value'],
+
+                                 lit('description'),
+                                 lms_issuance['product_bonuscode_detail_exploded'].getItem('description')
+                             )
+                             )
+                        .otherwise(lms_issuance['product_bonuscode_detail_exploded'])
+                        )
+            .select(lms_issuance.columns)
+        )
+
+        return updated_lms_issuance
 
     def lms_ectm_product(self):
         """
@@ -1429,8 +1531,8 @@ class BuildTransactionSku:
                                               lit('description'), col('description'))
                                    )
                        .select('ctc_join_key', 'originating_transnumber', 'cardnumber', 'upc_prd_num',
-                               'transaction_date',
-                               'transactiontype', 'product_bonuscode_detail_exploded')
+                               'transaction_date', 'transactiontype', 'product_bonuscode_detail_exploded',
+                               'offer_type')
                        )
 
         lms_other = (lms.filter(lms['upc_prd_num'] == lit('9999999'))
@@ -1625,6 +1727,11 @@ class BuildTransactionSku:
         # )
 
         # pos.filter(col('lms_transaction_id') == lit('SPC4238010320190101000003129')).show(10, False)
+
+        # Calculate the earned on value for these offers and update column in lms_product
+        offer_types = ['brand basket builder offer']
+        lms_product = self.update_earned_on_value(lms_product, pos, offer_types)
+
         ectm_product = self.lms_ectm_product()
         ectm_other = self.lms_ectm_other()
         ectm_redeem = self.lms_ectm_redeem()
