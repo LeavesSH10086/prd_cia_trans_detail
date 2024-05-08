@@ -724,6 +724,20 @@ class BuildTransactionSku:
         return df_gift_redeem
 
 
+    def get_gift_purchase(self):
+        df_gift_purchase = (hc.sql(
+            """
+            select 
+            pos_transaction_id,
+            gift_card_purchase_details
+            from 
+            {tbl}
+            """.format(tbl=constants.CTR_GIFT_PURCHASE_DETAIL[env_code])
+        )
+        )
+        return df_gift_purchase
+
+
     def ctr_product_issuance(self):
         """
         The point of this step is to join the output from ctr_pos_detail with output of lms_product_issuance
@@ -938,6 +952,7 @@ class BuildTransactionSku:
 
         df_coupon = self.get_coupon()
         df_gift_redeem = self.get_gift_redeem()
+        df_gift_purchase = self.get_gift_purchase()
 
         ctr_issuance = (ctr_other_issuance
                         .join(ctr_product_issuance,
@@ -968,8 +983,13 @@ class BuildTransactionSku:
                                     .otherwise(lit('N'))
                                     )
                         .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
-                        .withColumn("gift_card_purchase_flag", lit(None).cast(StringType()))
-                        .withColumn("gift_card_purchase_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
+                        .join(df_gift_purchase,
+                              [ctr_other_issuance['pos_transaction_id'] == df_gift_purchase['pos_transaction_id']],
+                              'left')
+                        .withColumn("gift_card_purchase_flag",
+                                    when(df_gift_purchase['pos_transaction_id'].isNotNull(), lit('Y'))
+                                    .otherwise(lit('N'))
+                                    )
                         .select(*self.col_list
                                 )
                         )
