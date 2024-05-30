@@ -30,8 +30,9 @@ from app.transformer import utils
 sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
-
-
+# constants
+# EPCL_SWITCH_DATE = (2024, 8, 12)
+EPCL_SWITCH_DATE = (2024, 5, 12)
 
 class BuildTransactionSku:
     def __init__(self, load_type, last_batch_ts):
@@ -120,6 +121,47 @@ class BuildTransactionSku:
                          ]
 
         print('last_batch_dt:', self.last_batch_dt)
+
+    def hz_store_staging_tbl(self, df, output_tbl):
+        print("====="*10)
+        print("storing staging table to " + output_tbl)
+        (df
+         .write
+         .option("path",
+                 "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/" + output_tbl)
+         .mode('overwrite')  # archive load 1
+         .option("maxRecordsPerFile", 1000000)
+         .saveAsTable('bw_customer_analytics2.' + output_tbl))
+        print("storing finished")
+        print("=====" * 10)
+
+    def hz_show_staging_tbl(self, df, tbl_name):
+        print("====="*10)
+        print("Showing " + tbl_name)
+        df.show(10, truncate=False)
+
+    def check_date(self, switch_date):
+        """
+        Check if we need to use old GC logic or new EPCL logic.
+        If start date before 2024-08-12, then use GC logic
+        If start date is/after 2024-08-12, then use EPCL logic
+
+        :param switch_date: The switching date that we are checking
+        :return:
+            For Auditworks:
+                beyond 2022-03-24 --> True
+                after 2022-03-25 --> False
+            For EPCL:
+                date < 2024-08-12 --> True
+                date >= 2024-08-12 --> False
+        """
+
+        # Start date:
+        start_date = datetime.strptime(self.last_batch_dt, '%Y-%m-%d')
+        if start_date < datetime(switch_date[0], switch_date[1], switch_date[2]):
+            return True
+        else:
+            return False
 
     def ctr_product_dim(self):
         """
@@ -246,6 +288,7 @@ class BuildTransactionSku:
             tokens,
             lms_transaction_hash_ctfs
             from {CTR_POS_STG_HASH}
+            where lms_id in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                 -- bw_customer_analytics2.prd_ctr_pos_detail
                 """.format(list=self.party_city_store, # CTR_POS_STG_HASH=constants.CTR_POS_STG_HASH[env_code]))
                            CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos'))
@@ -269,8 +312,9 @@ class BuildTransactionSku:
                 .withColumn('p_banner', col('banner'))
                 .withColumn('p_trans_monthid', col("transdate_str").substr(1, 6))
                 .drop('transdate_str'))
+        # self.hz_show_staging_tbl(ctr_pos_detail, 'ctr_pos_detail')
 
-        return ctr_pos_detail
+        return ctr_pos_detail.distinct()
 
     def lms_bonus_reference(self):
         """
@@ -426,6 +470,9 @@ class BuildTransactionSku:
                            .withColumn('p_banner', col('banner'))
                            )  # product X bonus_code level
         ##### [20220915 Brand Offers]##################################################
+
+        # self.hz_store_staging_tbl(bonus_reference, 'hz_epcl_test_case_lms_bonus_reference_debug')
+
         return bonus_reference
 
     def other_bonus_reference(self):
@@ -446,7 +493,212 @@ class BuildTransactionSku:
 
         ))
 
+        # self.hz_store_staging_tbl(ctr_other_bonus, 'hz_epcl_test_case_ctr_other_bonus_debug')
+
         return ctr_other_bonus
+    
+    def get_epcl_sku_return_df(self, last_batch_ts, new_batch_ts):
+        """
+        updated logic for EPCL
+        :return: All return txns found
+        """
+        
+        find_rtn_ext_txns = (
+            hc.sql(
+                """
+                select cardnumber, originating_transnumber, transnumber, 'I' as product_status, transdate
+                -- from epsilon_lms_encrypted_raw.lms_transaction_summary
+                from bw_customer_analytics.epcl_test_case_lms_transaction_summary
+                where partition_batch_ts between {start_ts} and {end_ts}
+                and transnumber in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
+                and transactiontype in ('Return', 'Exchange')
+                and banner in ('CTR', 'PTY')
+                """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
+            )
+        )
+        # self.hz_show_staging_tbl(find_rtn_ext_txns, 'find_rtn_ext_txns')
+
+        find_rtn_ext_txns.createOrReplaceTempView("find_rtn_ext_txns_view")
+
+        pos_rtn_ext_txns = (
+            hc.sql(
+                """
+                select lms_id, loyalty_card_num, upc, product_number, transaction_unit_price_amt
+                from {CTR_POS_STG_HASH}
+                where lms_id in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
+                """.format(CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos')
+            )
+        )
+        # self.hz_show_staging_tbl(pos_rtn_ext_txns, 'pos_rtn_ext_txns')
+
+        pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")
+
+        sku_return_df = (
+            hc.sql(
+                """
+                select product_number as sku_int, cardnumber, originating_transnumber, transnumber,
+                       product_status, transdate, transaction_unit_price_amt as netcost, 1 as rownumber
+                from find_rtn_ext_txns_view smy
+                left join pos_rtn_ext_txns_view pos
+                on smy.transnumber = pos.lms_id
+                and smy.cardnumber = pos.loyalty_card_num
+                """
+            )
+        )
+        return sku_return_df
+
+    def get_sku_return_df_approach1(self):
+        """
+        Approach 1 -> determine which logic to run
+        :return:
+        """
+        print('==============================Old/New logic Identify Logic==============================')
+        if self.check_date(switch_date=EPCL_SWITCH_DATE):
+            print('Identified as last_batch_ts < epcl swtich date, therefore run both OLD and NEW logic')
+            # epcl_start_ts = '20240812000000'
+            # gc_end_dt = '2024-08-11'
+            # gc_end_ts = '20240811000000'
+            epcl_start_ts = '20240512000000'
+            gc_end_dt = '2024-05-11'
+            gc_end_ts = '20240511000000'
+
+            if self.new_batch_dt < gc_end_dt:
+                gc_new_dt = self.new_batch_dt
+                gc_new_ts = self.new_batch_ts
+            else:
+                gc_new_dt = gc_end_dt
+                gc_new_ts = gc_end_ts
+
+            # new logic for EPCL
+            print('running epcl logic')
+            print('epcl last_ts = ' + epcl_start_ts)
+            print('epcl new_ts = ' + self.new_batch_ts)
+            epcl_sku_return_df = self.get_epcl_sku_return_df(epcl_start_ts, self.new_batch_ts)
+
+            self.hz_show_staging_tbl(epcl_sku_return_df, 'epcl_sku_return_df')
+
+            # old logic for GC
+            print('running gc logic')
+            print('gc last_ts = ' + self.last_batch_ts + '\tlast_dt = ' + self.last_batch_dt)
+            print('gc new_ts = ' + gc_new_ts + '\tnew_dt = ' + gc_new_dt)
+            gc_sku_return_df = (hc.sql("""
+                                                 select 
+                                                    cardnumber, originating_transnumber, transnumber, product_status,
+                                                    transdate, netcost,
+                                                    cast(sku as bigint) as sku_int,
+                                                    -- case when quantity < 0 then 0 else quantity end as qty,
+                                                    ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
+                                                     ORDER BY transdate desc)
+                                                    as rownumber
+                                                 from epsilon_lms_encrypted_raw.lms_transaction_detail
+                                                 where partition_batch_ts between {start_ts} and {end_ts}
+                                                 and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
+                                                 and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
+                                                 and record_type = 2
+                                                 and product_status = 'I'
+                                                 and transnumber != originating_transnumber
+                                                 and substr(transnumber, 1,2) = '00' """
+                                    .format(start_ts=self.last_batch_ts, end_ts=gc_new_ts,
+                                            last_batch_dt=self.last_batch_dt, new_batch_dt=gc_new_dt))
+                             .filter(col('rownumber') == lit(1))
+                             )
+
+            self.hz_show_staging_tbl(gc_sku_return_df, 'gc_sku_return_df')
+
+            sku_return_df = epcl_sku_return_df.unionByName(gc_sku_return_df)
+        else:
+            print('Identified as last_batch_ts >= epcl swtich date, therefore run NEW logic')
+            # new logic for EPCL
+            print('running epcl logic')
+            print('epcl last_ts = ' + self.last_batch_ts)
+            print('epcl new_ts = ' + self.new_batch_ts)
+            sku_return_df = self.get_epcl_sku_return_df(self.last_batch_ts, self.new_batch_ts)
+
+        return sku_return_df
+
+    def get_sku_return_df_approach2(self):
+        """
+        Approach 2 -> only determine the start and end dt&ts for each logic. The query won't return any results
+        if date range does not exsits
+        :return:
+        """
+        sku_return_df_lst = []
+
+        print('==============================Determine GC&EPCL start and end dt&ts Logic==============================')
+        if self.check_date(switch_date=EPCL_SWITCH_DATE):
+            print('Identified as last_batch_ts < epcl swtich date, therefore run both OLD and NEW logic')
+            # epcl_start_ts = '20240812000000'
+            # gc_end_dt = '2024-08-11'
+            # gc_end_ts = '20240811000000'
+
+            epcl_start_ts = '20240512000000'
+            epcl_end_ts = self.new_batch_ts
+            gc_start_dt, gc_start_ts = self.last_batch_dt, self.last_batch_ts
+            gc_end_dt, gc_end_ts = '2024-05-11', '20240511000000'
+
+            if self.new_batch_dt < gc_end_dt:
+                gc_end_dt, gc_end_ts = self.new_batch_dt, self.new_batch_ts
+
+        else:
+            print('Identified as last_batch_ts >= epcl swtich date, therefore run NEW logic')
+
+            epcl_start_ts = self.last_batch_ts
+            epcl_end_ts = self.new_batch_ts
+
+            gc_start_dt, gc_start_ts = '2999-01-02', '29990102000000'
+            gc_end_dt, gc_end_ts = '2999-01-01', '29990101000000'
+
+        if epcl_start_ts <= epcl_end_ts:
+            print('running epcl logic')
+            print('epcl last_ts = ' + epcl_start_ts)
+            print('epcl new_ts = ' + epcl_end_ts)
+            epcl_sku_return_df = self.get_epcl_sku_return_df(epcl_start_ts, epcl_end_ts)
+
+            sku_return_df_lst.append(epcl_sku_return_df)
+
+        if gc_start_ts <= gc_end_ts:
+            print('running gc logic')
+            print('gc last_ts = ' + gc_start_ts + '\tlast_dt = ' + gc_start_dt)
+            print('gc new_ts = ' + gc_end_ts + '\tnew_dt = ' + gc_end_dt)
+            gc_sku_return_df = (hc.sql("""
+                                                 select 
+                                                    cardnumber, originating_transnumber, transnumber, product_status,
+                                                    transdate, netcost,
+                                                    cast(sku as bigint) as sku_int,
+                                                    -- case when quantity < 0 then 0 else quantity end as qty,
+                                                    ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
+                                                     ORDER BY transdate desc)
+                                                    as rownumber
+                                                 from epsilon_lms_encrypted_raw.lms_transaction_detail
+                                                 where partition_batch_ts between {start_ts} and {end_ts}
+                                                 and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
+                                                 and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
+                                                 and record_type = 2
+                                                 and product_status = 'I'
+                                                 and transnumber != originating_transnumber
+                                                 and substr(transnumber, 1,2) = '00' """
+                                       .format(start_ts=gc_start_ts, end_ts=gc_end_ts,
+                                               last_batch_dt=gc_start_dt, new_batch_dt=gc_end_dt))
+                                .filter(col('rownumber') == lit(1))
+                                )
+
+            sku_return_df_lst.append(gc_sku_return_df)
+
+        lst_size = len(sku_return_df_lst)
+        if lst_size == 2:
+            sku_return_df = sku_return_df_lst[0].unionByName(sku_return_df_lst[1])
+        elif lst_size == 1:
+            sku_return_df = sku_return_df_lst[0]
+        elif lst_size == 0:
+            print('Error: Neither GC or EPCL logic is triggered due to inappropriate time range passed in. '
+                  'From get_sku_return_df_approach2()')
+            sku_return_df = None
+        else:
+            print('Error: Unexpected number of dataframes. Expecting 0, 1, or 2 dataframes, but got ' + str(lst_size) +
+                  ' dataframes. From get_sku_return_df_approach2()')
+            sku_return_df = None
+
+        return sku_return_df
 
     def product_bonus_code_mapping(self):
         """
@@ -474,6 +726,7 @@ class BuildTransactionSku:
                          where partition_batch_ts between {start_ts} and {end_ts}
                          and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}" -- eg. 20180915000000
                          and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}" -- eg. 20190915000000
+                         and transnumber in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                          and record_type = 2
                          -- and product_status = 'A' 
                          and transnumber = originating_transnumber
@@ -482,68 +735,20 @@ class BuildTransactionSku:
                                           last_batch_dt=self.last_batch_dt, new_batch_dt=self.new_batch_dt))
                            .filter(col('rownumber') == lit(1))
                            )
+        # self.hz_show_staging_tbl(sku_purchase_df, 'sku_purchase_df')
 
-        # sku_return_df = (hc.sql("""
-        #                          select * , cast(sku as bigint) as sku_int,
-        #                             -- case when quantity < 0 then 0 else quantity end as qty,
-        #                             ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
-        #                              ORDER BY transdate desc)
-        #                             as rownumber
-        #                          from epsilon_lms_encrypted_raw.lms_transaction_detail
-        #                          where partition_batch_ts between {start_ts} and {end_ts}
-        #                          and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
-        #                          and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
-        #                          and record_type = 2
-        #                          and product_status = 'I'
-        #                          and transnumber != originating_transnumber
-        #                          and substr(transnumber, 1,2) = '00' """
-        #                         .format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
-        #                                 last_batch_dt=self.last_batch_dt, new_batch_dt=self.new_batch_dt))
-        #                  .filter(col('rownumber') == lit(1))
-        #                  )
+        # sku_return_df = self.get_sku_return_df_approach1()
+        sku_return_df = self.get_sku_return_df_approach2()
+
+        self.hz_show_staging_tbl(sku_return_df, 'sku_return_df')
+
 
         # cols might need
         # ['sku_int', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber', 'product_status',
         #  'transaction_date', 'linenumber', 'netcost']
 
-        find_rtn_ext_txns = (
-            hc.sql(
-                """
-                select cardnumber, originating_transnumber, transnumber, 'I' as product_status, transdate
-                -- from epsilon_lms_encrypted_raw.lms_transaction_summary
-                from bw_customer_analytics.epcl_test_case_lms_transaction_summary
-                where partition_batch_ts between {start_ts} and {end_ts}
-                and transactiontype in ('Return', 'Exchange')
-                and banner in ('CTR', 'PTY')
-                """.format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts)
-            )
-        )
 
-        find_rtn_ext_txns.createOrReplaceTempView("find_rtn_ext_txns_view")
-
-        pos_rtn_ext_txns = (
-            hc.sql(
-                """
-                select lms_id, loyalty_card_num, upc, product_number, transaction_unit_price_amt
-                from {CTR_POS_STG_HASH}
-                """.format(CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos')
-            )
-        )
-
-        pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")
-
-        sku_return_df = (
-            hc.sql(
-                """
-                select product_number as sku_int, cardnumber, originating_transnumber, transnumber,
-                       product_status, transdate, transaction_unit_price_amt as netcost, 1 as rownumber
-                from find_rtn_ext_txns_view smy
-                left join pos_rtn_ext_txns_view pos
-                on smy.transnumber = pos.lms_id
-                and smy.cardnumber = pos.loyalty_card_num
-                """
-            )
-        )
+        # self.hz_show_staging_tbl(sku_return_df, 'sku_return_df')
 
         sku_df = (sku_purchase_df.unionByName(sku_return_df)
                   .withColumn('orig_transdate',
@@ -566,6 +771,7 @@ class BuildTransactionSku:
                   # .drop('netcost')
                   # .withColumnRenamed('nc','netcost')
                   )
+        # self.hz_show_staging_tbl(sku_df, 'sku_df')
 
         bonus_ref = (self.bonus_reference
                      .drop('p_banner')
@@ -603,6 +809,7 @@ class BuildTransactionSku:
                      .withColumn("p_trans_monthid",
                                  (regexp_replace(col("transaction_date"), '\-', '').substr(1, 6)))
                      )
+        # self.hz_show_staging_tbl(bonus_sku, 'bonus_sku')
 
         return bonus_sku
 
@@ -672,6 +879,7 @@ class BuildTransactionSku:
                                                 -- epsilon_lms_encrypted_raw.lms_point_detail 
                                                 bw_customer_analytics.epcl_test_case_lms_point_detail
                                         where partition_batch_ts between {start_ts} and {end_ts}
+                                        and transnumber in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                                          -- and partition_batch_ts > 20180915000000
                                          and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
                                          and to_date(substr(pointdate, 1, 10)) <= "{new_batch_dt}"
@@ -702,6 +910,7 @@ class BuildTransactionSku:
                      .withColumn('transaction_date', max('transaction_date1').over(w))
                      .withColumn("transactiontype", col('transactiontype_array')[0])
                      )  # this is at transaction X bonus code level
+        # self.hz_show_staging_tbl(point_dtl, 'point_dtl')
 
         col_lst = bonus_sku.columns + [
             #'originating_transnumber',
@@ -743,6 +952,7 @@ class BuildTransactionSku:
                                             (regexp_replace(col("transaction_datetime"), '\-', '').substr(1, 6)))
                                 .select(col_lst)
                                 )
+        # self.hz_show_staging_tbl(lms_product_issuance, 'lms_product_issuance')
 
         return lms_product_issuance
 
@@ -774,7 +984,6 @@ class BuildTransactionSku:
         )
         )
         return df_gift_redeem
-
 
     def ctr_product_issuance(self):
         """
@@ -809,6 +1018,7 @@ class BuildTransactionSku:
                        .select('originating_transnumber', 'cardnumber', 'product_number', 'transaction_date',
                                'transactiontype', 'product_bonuscode_detail_exploded')
                        )
+        # self.hz_show_staging_tbl(lms_product, 'lms_product')
 
         # to get non-product specific (a.k.a mass offers) bonus and aggregate issuance at product level
         lms_other = (lms.filter(lms['product_number'] == lit(9999999))
@@ -831,6 +1041,7 @@ class BuildTransactionSku:
                      .select('originating_transnumber', 'cardnumber', 'product_number', 'transaction_date',
                              'transactiontype', 'other_bonuscode_detail_exploded')
                      )
+        # self.hz_show_staging_tbl(lms_other, 'lms_other')
 
         product = self.ctr_product_dim
         product.cache()
@@ -849,6 +1060,7 @@ class BuildTransactionSku:
                                     )
                         .drop('total_sales')
                         )
+        # self.hz_show_staging_tbl(ctr_purchase, 'ctr_purchase')
 
         ctr_exchange = (self.ctr_pos_detail
                         .filter(col('exchange_flag') == True)
@@ -861,8 +1073,10 @@ class BuildTransactionSku:
                                     )
                         .drop('total_sales')
                         )
+        # self.hz_show_staging_tbl(ctr_exchange, 'ctr_exchange')
 
         ctr = ctr_purchase.unionByName(ctr_exchange)
+        # self.hz_show_staging_tbl(ctr, 'ctr')
 
         ctr_cols = ctr.columns + ['store_name', 'store_province', 'store_city',
                                   'store_status', 'store_postal_code', 'store_fsa']
@@ -932,6 +1146,7 @@ class BuildTransactionSku:
                 'product_loyaltycurrency_earned')
         )
         )
+        # self.hz_show_staging_tbl(ctr_product_issuance, 'ctr_product_issuance')
 
         # ctr_product_issuance.cache()
         # print('ctr_product_issuance:', ctr_product_issuance.count())
@@ -978,6 +1193,7 @@ class BuildTransactionSku:
                                    )
                               .drop('dummy_product_number')
                               )
+        # self.hz_show_staging_tbl(ctr_other_issuance, 'ctr_other_issuance')
 
         # ctr_other_issuance.cache()
         # ctr_other_issuance.filter(col('lms_transaction_id') == lit('0025717110422600000000010021')).show(20, False)
@@ -1025,6 +1241,7 @@ class BuildTransactionSku:
                         .select(*self.col_list
                                 )
                         )
+        # self.hz_show_staging_tbl(ctr_issuance, 'ctr_issuance')
 
         return ctr_issuance
 
@@ -1117,14 +1334,14 @@ if __name__ == '__main__':
     #  .option("maxRecordsPerFile", 1000000)
     #  .parquet(tbl_path))
 
-    (ctr_product_issuance
-     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail")
-     .mode('overwrite')  # archive load 1
-     .option("maxRecordsPerFile", 1000000)
-     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail'))
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write
+    #  .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail")
+    #  .mode('overwrite')  # archive load 1
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail'))
 
     # # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
     # hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
