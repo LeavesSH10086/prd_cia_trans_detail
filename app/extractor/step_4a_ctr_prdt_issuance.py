@@ -496,6 +496,7 @@ class BuildTransactionSku:
         # self.hz_store_staging_tbl(ctr_other_bonus, 'hz_epcl_test_case_ctr_other_bonus_debug')
 
         return ctr_other_bonus
+
     
     def get_epcl_sku_return_df(self, last_batch_ts, new_batch_ts):
         """
@@ -510,7 +511,6 @@ class BuildTransactionSku:
                 -- from epsilon_lms_encrypted_raw.lms_transaction_summary
                 from bw_customer_analytics.epcl_test_case_lms_transaction_summary
                 where partition_batch_ts between {start_ts} and {end_ts}
-                and transnumber in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                 and transactiontype in ('Return', 'Exchange')
                 and banner in ('CTR', 'PTY')
                 """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
@@ -525,7 +525,6 @@ class BuildTransactionSku:
                 """
                 select lms_id, loyalty_card_num, upc, product_number, transaction_unit_price_amt
                 from {CTR_POS_STG_HASH}
-                where lms_id in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                 """.format(CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos')
             )
         )
@@ -547,27 +546,24 @@ class BuildTransactionSku:
         )
         return sku_return_df
 
+
     def get_sku_return_df_approach1(self):
         """
-        Approach 1 -> determine which logic to run
+        Approach 1 -> determine which logic to run by checking the date.
+        1. If last_batch_dt is before the epcl change date, then run both GC and EPCL logic.
+        2. If last_batch_dt is after the epcl change date, then run EPCL logic only.
         :return:
         """
         print('==============================Old/New logic Identify Logic==============================')
         if self.check_date(switch_date=EPCL_SWITCH_DATE):
             print('Identified as last_batch_ts < epcl swtich date, therefore run both OLD and NEW logic')
             # epcl_start_ts = '20240812000000'
-            # gc_end_dt = '2024-08-11'
-            # gc_end_ts = '20240811000000'
+            # gc_end_dt, gc_end_ts = '2024-08-11', '20240811000000'
             epcl_start_ts = '20240512000000'
             gc_end_dt = '2024-05-11'
-            gc_end_ts = '20240511000000'
 
             if self.new_batch_dt < gc_end_dt:
-                gc_new_dt = self.new_batch_dt
-                gc_new_ts = self.new_batch_ts
-            else:
-                gc_new_dt = gc_end_dt
-                gc_new_ts = gc_end_ts
+                gc_end_dt = self.new_batch_dt
 
             # new logic for EPCL
             print('running epcl logic')
@@ -598,10 +594,11 @@ class BuildTransactionSku:
                                                  and product_status = 'I'
                                                  and transnumber != originating_transnumber
                                                  and substr(transnumber, 1,2) = '00' """
-                                    .format(start_ts=self.last_batch_ts, end_ts=gc_new_ts,
-                                            last_batch_dt=self.last_batch_dt, new_batch_dt=gc_new_dt))
+                                    .format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
+                                            last_batch_dt=self.last_batch_dt, new_batch_dt=gc_end_dt))
                              .filter(col('rownumber') == lit(1))
                              )
+            # legacy profilid , epcl_profileid
 
             self.hz_show_staging_tbl(gc_sku_return_df, 'gc_sku_return_df')
 
@@ -616,17 +613,18 @@ class BuildTransactionSku:
 
         return sku_return_df
 
+
     def get_sku_return_df_approach2(self):
         """
-        Approach 2 -> only determine the start and end dt&ts for each logic. The query won't return any results
-        if date range does not exsits
+        Approach 2 -> only determine the start and end dt&ts for each logic by compare to epcl switch date.
+        The EPCL/GC query won't run if date range does not exsits.
         :return:
         """
         sku_return_df_lst = []
 
         print('==============================Determine GC&EPCL start and end dt&ts Logic==============================')
         if self.check_date(switch_date=EPCL_SWITCH_DATE):
-            print('Identified as last_batch_ts < epcl swtich date, therefore run both OLD and NEW logic')
+            print('Identified as last_batch_ts < epcl swtich date, therefore might need to run both GC and EPCL logic')
             # epcl_start_ts = '20240812000000'
             # gc_end_dt = '2024-08-11'
             # gc_end_ts = '20240811000000'
@@ -634,20 +632,20 @@ class BuildTransactionSku:
             epcl_start_ts = '20240512000000'
             epcl_end_ts = self.new_batch_ts
             gc_start_dt, gc_start_ts = self.last_batch_dt, self.last_batch_ts
-            gc_end_dt, gc_end_ts = '2024-05-11', '20240511000000'
+            gc_end_dt, gc_end_ts = '2024-05-11', self.new_batch_ts
 
             if self.new_batch_dt < gc_end_dt:
-                gc_end_dt, gc_end_ts = self.new_batch_dt, self.new_batch_ts
-
+                gc_end_dt = self.new_batch_dt
         else:
-            print('Identified as last_batch_ts >= epcl swtich date, therefore run NEW logic')
-
+            print('Identified as last_batch_ts >= epcl swtich date, therefore run EPCL logic')
             epcl_start_ts = self.last_batch_ts
             epcl_end_ts = self.new_batch_ts
 
             gc_start_dt, gc_start_ts = '2999-01-02', '29990102000000'
             gc_end_dt, gc_end_ts = '2999-01-01', '29990101000000'
 
+
+        # run each logic if start and end date is valid
         if epcl_start_ts <= epcl_end_ts:
             print('running epcl logic')
             print('epcl last_ts = ' + epcl_start_ts)
@@ -684,6 +682,7 @@ class BuildTransactionSku:
 
             sku_return_df_lst.append(gc_sku_return_df)
 
+        # Get this function's output dataframe. Also check if the output dataframe is valid
         lst_size = len(sku_return_df_lst)
         if lst_size == 2:
             sku_return_df = sku_return_df_lst[0].unionByName(sku_return_df_lst[1])
@@ -694,11 +693,12 @@ class BuildTransactionSku:
                   'From get_sku_return_df_approach2()')
             sku_return_df = None
         else:
-            print('Error: Unexpected number of dataframes. Expecting 0, 1, or 2 dataframes, but got ' + str(lst_size) +
+            print('Error: Unexpected number of dataframes. Expecting 1, or 2 dataframes, but got ' + str(lst_size) +
                   ' dataframes. From get_sku_return_df_approach2()')
             sku_return_df = None
 
         return sku_return_df
+
 
     def product_bonus_code_mapping(self):
         """
@@ -726,7 +726,6 @@ class BuildTransactionSku:
                          where partition_batch_ts between {start_ts} and {end_ts}
                          and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}" -- eg. 20180915000000
                          and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}" -- eg. 20190915000000
-                         and transnumber in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                          and record_type = 2
                          -- and product_status = 'A' 
                          and transnumber = originating_transnumber
@@ -879,7 +878,6 @@ class BuildTransactionSku:
                                                 -- epsilon_lms_encrypted_raw.lms_point_detail 
                                                 bw_customer_analytics.epcl_test_case_lms_point_detail
                                         where partition_batch_ts between {start_ts} and {end_ts}
-                                        and transnumber in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                                          -- and partition_batch_ts > 20180915000000
                                          and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
                                          and to_date(substr(pointdate, 1, 10)) <= "{new_batch_dt}"
@@ -1334,14 +1332,14 @@ if __name__ == '__main__':
     #  .option("maxRecordsPerFile", 1000000)
     #  .parquet(tbl_path))
 
-    # (ctr_product_issuance
-    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .write
-    #  .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail")
-    #  .mode('overwrite')  # archive load 1
-    #  .option("maxRecordsPerFile", 1000000)
-    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail'))
+    (ctr_product_issuance
+     .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .write
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail")
+     .mode('overwrite')  # archive load 1
+     .option("maxRecordsPerFile", 1000000)
+     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail'))
 
     # # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
     # hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))
