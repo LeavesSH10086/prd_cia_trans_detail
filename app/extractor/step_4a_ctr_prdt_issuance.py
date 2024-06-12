@@ -288,7 +288,6 @@ class BuildTransactionSku:
             tokens,
             lms_transaction_hash_ctfs
             from {CTR_POS_STG_HASH}
-            where lms_id in ('0019224042004164803000012345', '0019224042004164803000045678', '0000124042051197600000020698', '0019224042204184803000035267')
                 -- bw_customer_analytics2.prd_ctr_pos_detail
                 """.format(list=self.party_city_store, # CTR_POS_STG_HASH=constants.CTR_POS_STG_HASH[env_code]))
                            CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos'))
@@ -497,7 +496,7 @@ class BuildTransactionSku:
 
         return ctr_other_bonus
 
-    
+
     def get_epcl_sku_return_df(self, last_batch_ts, new_batch_ts):
         """
         updated logic for EPCL
