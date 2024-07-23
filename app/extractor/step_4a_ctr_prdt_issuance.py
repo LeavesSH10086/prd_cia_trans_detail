@@ -66,6 +66,7 @@ class BuildTransactionSku:
                          col('store_num').cast(StringType()),
                          col('lms_transaction_id').cast(StringType()),
                          col('loyalty_card_num').cast(StringType()),
+                         col('epcl_profileid').cast(StringType()),
                          col('transactiontype'),
                          col('product_number').cast(StringType()),
                          col('digital_product_p_code').cast(StringType()),
@@ -162,6 +163,30 @@ class BuildTransactionSku:
             return True
         else:
             return False
+
+
+    def get_lms_account_dim(self):
+        w = Window.partitionBy('cardnumber').orderBy(col('account_dt').desc())
+
+        lms_account = (
+            hc.sql(
+                """
+                select cardnumber, epcl_profileid, to_date(batch_ts) as account_dt
+                -- from epsilon_lms_encrypted_raw.lms_transaction_detail
+                from bw_customer_analytics.epcl_test_case_lms_customer_account
+                where to_date(concat(substr(partition_batch_ts,1,4), '-', substr(partition_batch_ts,5,2),'-',substr(partition_batch_ts,7,2))) >= date_sub(to_date('{date}'), 4)
+                """.format(#date=self.new_batch_dt)
+                    date='2024-07-05')
+
+            ).withColumn('row_num', row_number().over(w))
+            .filter(col('row_num') == lit(1))
+            .drop('row_num')
+            .repartition(1200, ["account_dt", 'cardnumber'])
+            .sortWithinPartitions(["account_dt", 'cardnumber'])
+        )
+
+        return lms_account
+
 
     def ctr_product_dim(self):
         """
@@ -334,7 +359,8 @@ class BuildTransactionSku:
 
         ctr_tier_offercode = (hc.sql("""
                         select distinct trim(bonuscode) as bonuscode , 'Y' as tier_flag
-                        from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                        -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                        from bw_customer_analytics.epcl_test_case_lms_bonus_reference
                         where record_type = 2
                         and banner IN ('CTR', 'PTY')
                         and regexp_replace(keycode, '[^0-9]', '') = '1'
@@ -347,7 +373,8 @@ class BuildTransactionSku:
         ##### [20220915 Brand Offers]##################################################
         ctr_brand_offercode = (hc.sql("""
                                 select distinct trim(bonuscode) as bonuscode , 'Y' as brand_flag
-                                from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                                -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                                from bw_customer_analytics.epcl_test_case_lms_bonus_reference
                                 where record_type = 2
                                 and banner IN ('CTR', 'PTY')
                                 and keycode = 'BRAND'
@@ -391,7 +418,8 @@ class BuildTransactionSku:
                                 variablefactor	,
                                 calculationtype	,
                                 cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as product_tier         
-                        from epsilon_lms_unencrypted_raw.lms_bonus_reference 
+                        -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                        from bw_customer_analytics.epcl_test_case_lms_bonus_reference 
                         where record_type = 2
                         -- and banner = 'CTR'
                         and banner IN ('CTR', 'PTY')
@@ -1203,6 +1231,7 @@ class BuildTransactionSku:
 
         df_coupon = self.get_coupon()
         df_gift_redeem = self.get_gift_redeem()
+        lms_account_dim = self.get_lms_account_dim()
 
         ctr_issuance = (ctr_other_issuance
                         .join(ctr_product_issuance,
@@ -1235,10 +1264,21 @@ class BuildTransactionSku:
                         .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
                         .withColumn("gift_card_purchase_flag", lit(None).cast(StringType()))
                         .withColumn("gift_card_purchase_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
+                        .join(lms_account_dim,
+                              [col('loyalty_card_num') == lms_account_dim['cardnumber']],
+                              'left')
                         .select(*self.col_list
                                 )
                         )
         # self.hz_show_staging_tbl(ctr_issuance, 'ctr_issuance')
+
+        # col_without_profileid = [col for col in self.col_list if col._jc.toString()!='CAST(epcl_profileid AS STRING)']
+        # lms_account_dim = self.get_lms_account_dim()
+        # ctr_issuance = (ctr_issuance.join(lms_account_dim,
+        #                                   [ctr_issuance['loyalty_card_num'] == lms_account_dim['cardnumber']],
+        #                                   'left')
+        #                 .select(*self.col_list)
+        # )
 
         return ctr_issuance
 
@@ -1334,11 +1374,11 @@ if __name__ == '__main__':
     (ctr_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail")
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail_ctr_test")
      .mode('overwrite')  # archive load 1
      .option("maxRecordsPerFile", 1000000)
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail'))
+     .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail_ctr_test'))
 
     # # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
     # hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))

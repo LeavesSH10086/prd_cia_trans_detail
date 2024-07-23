@@ -162,6 +162,7 @@ class BuildTransactionSku:
                          col('store_num').cast(StringType()),
                          col('lms_transaction_id').cast(StringType()),
                          col('loyalty_card_num').cast(StringType()),
+                         col('epcl_profileid').cast(StringType()),
                          col('transactiontype'),
                          col('product_number').cast(StringType()),
                          col('digital_product_p_code').cast(StringType()),
@@ -246,6 +247,29 @@ class BuildTransactionSku:
             return True
         else:
             return False
+
+
+    def get_lms_account_dim(self):
+        w = Window.partitionBy('cardnumber').orderBy(col('account_dt').desc())
+
+        lms_account = (
+            hc.sql(
+                """
+                select cardnumber, epcl_profileid, to_date(batch_ts) as account_dt
+                -- from epsilon_lms_encrypted_raw.lms_transaction_detail
+                from bw_customer_analytics.epcl_test_case_lms_customer_account
+                where to_date(concat(substr(partition_batch_ts,1,4), '-', substr(partition_batch_ts,5,2),'-',substr(partition_batch_ts,7,2))) >= date_sub(to_date('{date}'), 4)
+                """.format(#date=self.new_batch_dt)
+                    date='2024-07-05')
+
+            ).withColumn('row_num', row_number().over(w))
+            .filter(col('row_num') == lit(1))
+            .drop('row_num')
+            .repartition(1200, ["account_dt", 'cardnumber'])
+            .sortWithinPartitions(["account_dt", 'cardnumber'])
+        )
+
+        return lms_account
 
 
     def ctp_product_dim(self):
@@ -1045,6 +1069,7 @@ class BuildTransactionSku:
                               )
 
         # ctp_other_issuance.filter(col('lms_transaction_id') == lit('CTP016750501201711041849410994711605')).show(10, False)
+        lms_account_dim = self.get_lms_account_dim()
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
@@ -1071,6 +1096,9 @@ class BuildTransactionSku:
                         .withColumn("gift_card_redeem_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
                         .withColumn('gift_card_purchase_flag', lit(None).cast(StringType()))
                         .withColumn("gift_card_purchase_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
+                        .join(lms_account_dim,
+                              [col('loyalty_card_num') == lms_account_dim['cardnumber']],
+                              'left')
                         .select(*self.col_list
                                 )
                         )
