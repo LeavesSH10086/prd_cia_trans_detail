@@ -45,8 +45,12 @@ sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 # sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 # constants
-# EPCL_SWITCH_DATE = (2024, 8, 12)
+# EPCL_SWITCH_DATE = (2024, 9, 09)
+# EPCL_START_TS = '20240909000000'
+# GC_END_DT = '2024-09-08'
 EPCL_SWITCH_DATE = (2024, 5, 2)
+EPCL_START_TS = '20240502000000'
+GC_END_DT = '2024-05-01'
 AUDITWORKS_SWITCH_DATE = (2022, 3, 25)
 
 
@@ -649,11 +653,11 @@ class BuildTransactionSku:
                 where partition_batch_ts between {start_ts} and {end_ts}
                 and transactiontype in ('Return', 'Exchange')
                 and banner in ('MRK')
+                -- varify if we can use this filter when epcl in prd
+                -- and (epcl_profileid is not null and trim(epcl_profileid) <> '')
                 """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
             )
         )
-
-        self.hz_show_staging_tbl(find_rtn_ext_txns, 'find_rtn_ext_txns')
         find_rtn_ext_txns.createOrReplaceTempView("find_rtn_ext_txns_view")
 
         pos_rtn_ext_txns = (
@@ -664,8 +668,6 @@ class BuildTransactionSku:
                 """.format(FGL_POS_STG_HASH='bw_customer_analytics2.hz_epcl_mrk_detail_pos')
             )
         )
-
-        self.hz_show_staging_tbl(pos_rtn_ext_txns, 'pos_rtn_ext_txns')
         pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")
 
         sku_return_df = (
@@ -680,11 +682,10 @@ class BuildTransactionSku:
             )
         )
 
-        self.hz_show_staging_tbl(sku_return_df, 'sku_return_df')
         return sku_return_df
 
 
-    def get_sku_return_df_approach2(self):
+    def get_sku_return_df(self):
         """
         Approach 2 -> only determine the start and end dt&ts for each logic by compare to epcl switch date.
         The EPCL/GC query won't run if date range does not exist.
@@ -695,40 +696,33 @@ class BuildTransactionSku:
         print('==============================Determine GC&EPCL start and end dt&ts Logic==============================')
         if self.check_date(switch_date=EPCL_SWITCH_DATE):
             print('Identified as last_batch_ts < epcl switch date, therefore might need to run both GC and EPCL logic')
-            # epcl_start_ts = '20240812000000'
-            # gc_end_dt = '2024-08-11'
-            # gc_end_ts = '20240811000000'
-
-            epcl_start_ts = '20240502000000'
-            epcl_end_ts = self.new_batch_ts
-            gc_start_dt, gc_start_ts = self.last_batch_dt, self.last_batch_ts
-            gc_end_dt, gc_end_ts = '2024-05-01', self.new_batch_ts
+            epcl_start_ts, epcl_end_ts = EPCL_START_TS, self.new_batch_ts
+            gc_start_ts, gc_end_ts = self.last_batch_ts, self.new_batch_ts
+            gc_start_dt, gc_end_dt = self.last_batch_dt, GC_END_DT
 
             if self.new_batch_dt < gc_end_dt:
                 gc_end_dt = self.new_batch_dt
         else:
             print('Identified as last_batch_ts >= epcl switch date, therefore run EPCL logic')
-            epcl_start_ts = self.last_batch_ts
-            epcl_end_ts = self.new_batch_ts
+            epcl_start_ts, epcl_end_ts = self.last_batch_ts, self.new_batch_ts
+            # give gc an invalid time range
+            gc_start_ts, gc_end_ts = '29990102000000', '29990101000000'
+            gc_start_dt, gc_end_dt = '2999-01-02', '2999-01-01'
 
-            gc_start_dt, gc_start_ts = '2999-01-02', '29990102000000'
-            gc_end_dt, gc_end_ts = '2999-01-01', '29990101000000'
-
+        print('================================GC&EPCL start and end dt&ts Calculated:================================')
+        print('EPCL: start_ts = ' + epcl_start_ts + '\tend_ts = ' + epcl_end_ts)
+        print(' GC : start_ts = ' + gc_start_ts + '\tend_ts = ' + gc_end_ts)
+        print(' GC : start_dt = ' + gc_start_dt + '\tend_dt = ' + gc_end_dt)
 
         # run each logic if start and end date is valid
         if epcl_start_ts <= epcl_end_ts:
             print('running epcl logic')
-            print('epcl last_ts = ' + epcl_start_ts)
-            print('epcl new_ts = ' + epcl_end_ts)
             epcl_sku_return_df = self.get_epcl_sku_return_df(epcl_start_ts, epcl_end_ts)
 
             sku_return_df_lst.append(epcl_sku_return_df)
 
         if gc_start_ts <= gc_end_ts:
             print('running gc logic')
-            print('gc last_ts = ' + gc_start_ts + '\tlast_dt = ' + gc_start_dt)
-            print('gc new_ts = ' + gc_end_ts + '\tnew_dt = ' + gc_end_dt)
-
             gc_sku_return_df = (hc.sql(""" select
                                             cardnumber, originating_transnumber, transnumber, product_status, netcost,
                                             from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
@@ -738,12 +732,14 @@ class BuildTransactionSku:
                                              ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
                                                  ORDER BY transdate desc)
                                                 as rownumber
-                                             from epsilon_lms_encrypted_raw.lms_transaction_detail
+                                             -- from epsilon_lms_encrypted_raw.lms_transaction_detail
+                                             from bw_customer_analytics.epcl_test_case_lms_transaction_detail
                                              where 
                                              --partition_batch_ts between {start_ts} and {end_ts}
                                              partition_batch_ts >= {start_ts} 
                                              and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
                                              and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
+                                             and (epcl_profileid is null or trim(epcl_profileid) = '')
                                              and record_type = 2
                                              and product_status = 'I'
                                              and transnumber != originating_transnumber
@@ -758,18 +754,16 @@ class BuildTransactionSku:
         # Get this function's output dataframe. Also check if the output dataframe is valid
         lst_size = len(sku_return_df_lst)
         if lst_size == 2:
-            self.hz_show_staging_tbl(sku_return_df_lst[0], 'sku_return_df_lst[0]')
-            self.hz_show_staging_tbl(sku_return_df_lst[1], 'sku_return_df_lst[1]')
             sku_return_df = sku_return_df_lst[0].unionByName(sku_return_df_lst[1])
         elif lst_size == 1:
             sku_return_df = sku_return_df_lst[0]
         elif lst_size == 0:
             print('Error: Neither GC or EPCL logic is triggered due to inappropriate time range passed in. '
-                  'From get_sku_return_df_approach2()')
+                  'From get_sku_return_df()')
             sku_return_df = None
         else:
             print('Error: Unexpected number of dataframes. Expecting 1, or 2 dataframes, but got ' + str(lst_size) +
-                  ' dataframes. From get_sku_return_df_approach2()')
+                  ' dataframes. From get_sku_return_df()')
             sku_return_df = None
 
         return sku_return_df
@@ -808,9 +802,7 @@ class BuildTransactionSku:
                            # this has to be done after the row_number operation
                            )
 
-        sku_return_df = self.get_sku_return_df_approach2()
-
-        self.hz_show_staging_tbl(sku_return_df, 'sku_return_df')
+        sku_return_df = self.get_sku_return_df()
 
         sku_df = (sku_purchase_df.unionByName(sku_return_df)
                   .withColumn('orig_transdate',
@@ -867,8 +859,6 @@ class BuildTransactionSku:
                      .withColumn("p_trans_monthid",
                                  (regexp_replace(col("transaction_date"), '\-', '').substr(1, 6)))
                      )
-
-        self.hz_show_staging_tbl(bonus_sku, 'bonus_sku')
 
         return bonus_sku
 
