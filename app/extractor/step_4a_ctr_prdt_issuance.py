@@ -30,7 +30,13 @@ from app.transformer import utils
 sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
-
+# constants
+# EPCL_SWITCH_DATE = (2024, 9, 09)
+# EPCL_START_TS = '20240909000000'
+# GC_END_DT = '2024-09-08'
+EPCL_SWITCH_DATE = (2024, 5, 12)
+EPCL_START_TS = '20240512000000'
+GC_END_DT = '2024-05-11'
 
 
 class BuildTransactionSku:
@@ -65,6 +71,10 @@ class BuildTransactionSku:
                          col('store_num').cast(StringType()),
                          col('lms_transaction_id').cast(StringType()),
                          col('loyalty_card_num').cast(StringType()),
+                         col('epcl_profileid').cast(StringType()),
+                         col('enrollment_status').cast(StringType()),
+                         col('epcl_cardstatus').cast(StringType()),
+                         col('suspendedflag').cast(StringType()),
                          col('transactiontype'),
                          col('product_number').cast(StringType()),
                          col('digital_product_p_code').cast(StringType()),
@@ -114,12 +124,78 @@ class BuildTransactionSku:
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
                          col('p_trans_dateid').cast(StringType()),
-                         col('costar_invoice_num').cast(ArrayType(StringType())),
+                         # col('costar_invoice_num').cast(ArrayType(StringType())),
                          col('tokens').cast(ArrayType(StringType())),
                          col('lms_transaction_hash_ctfs').cast(ArrayType(StringType()))
                          ]
 
         print('last_batch_dt:', self.last_batch_dt)
+
+    def hz_store_staging_tbl(self, df, output_tbl):
+        print("====="*10)
+        print("storing staging table to " + output_tbl)
+        (df
+         .write
+         .option("path",
+                 "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/" + output_tbl)
+         .mode('overwrite')  # archive load 1
+         .option("maxRecordsPerFile", 1000000)
+         .saveAsTable('bw_customer_analytics2.' + output_tbl))
+        print("storing finished")
+        print("=====" * 10)
+
+    def hz_show_staging_tbl(self, df, tbl_name):
+        print("====="*10)
+        print("Showing " + tbl_name)
+        df.show(10, truncate=False)
+
+    def check_date(self, switch_date):
+        """
+        Check if we need to use old GC logic or new EPCL logic.
+        If start date before 2024-08-12, then use GC logic
+        If start date is/after 2024-08-12, then use EPCL logic
+
+        :param switch_date: The switching date that we are checking
+        :return:
+            For Auditworks:
+                beyond 2022-03-24 --> True
+                after 2022-03-25 --> False
+            For EPCL:
+                date < 2024-08-12 --> True
+                date >= 2024-08-12 --> False
+        """
+
+        # Start date:
+        start_date = datetime.strptime(self.last_batch_dt, '%Y-%m-%d')
+        if start_date < datetime(switch_date[0], switch_date[1], switch_date[2]):
+            return True
+        else:
+            return False
+
+
+    def get_lms_account_dim(self):
+        w = Window.partitionBy('cardnumber').orderBy(col('account_dt').desc())
+
+        lms_account = (
+            hc.sql(
+                """
+                select cardnumber, epcl_profileid, enrollment_status, epcl_cardstatus, suspendedflag, 
+                to_date(batch_ts) as account_dt
+                -- from epsilon_lms_encrypted_raw.lms_transaction_detail
+                from bw_customer_analytics.epcl_test_case_lms_customer_account
+                where to_date(concat(substr(partition_batch_ts,1,4), '-', substr(partition_batch_ts,5,2),'-',substr(partition_batch_ts,7,2))) >= date_sub(to_date('{date}'), 4)
+                """.format(#date=self.new_batch_dt)
+                    date='2024-07-05')
+
+            ).withColumn('row_num', row_number().over(w))
+            .filter(col('row_num') == lit(1))
+            .drop('row_num')
+            .repartition(1200, ["account_dt", 'cardnumber'])
+            .sortWithinPartitions(["account_dt", 'cardnumber'])
+        )
+
+        return lms_account
+
 
     def ctr_product_dim(self):
         """
@@ -247,7 +323,8 @@ class BuildTransactionSku:
             lms_transaction_hash_ctfs
             from {CTR_POS_STG_HASH}
                 -- bw_customer_analytics2.prd_ctr_pos_detail
-                """.format(list=self.party_city_store, CTR_POS_STG_HASH=constants.CTR_POS_STG_HASH[env_code]))
+                """.format(list=self.party_city_store, # CTR_POS_STG_HASH=constants.CTR_POS_STG_HASH[env_code]))
+                           CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_void_detail_pos'))
                 .withColumn('lms_transaction_id',
                             when((col('lms_id').isNull()),
                                  concat(
@@ -269,7 +346,7 @@ class BuildTransactionSku:
                 .withColumn('p_trans_monthid', col("transdate_str").substr(1, 6))
                 .drop('transdate_str'))
 
-        return ctr_pos_detail
+        return ctr_pos_detail.distinct()
 
     def lms_bonus_reference(self):
         """
@@ -290,7 +367,8 @@ class BuildTransactionSku:
 
         ctr_tier_offercode = (hc.sql("""
                         select distinct trim(bonuscode) as bonuscode , 'Y' as tier_flag
-                        from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                        -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                        from bw_customer_analytics.epcl_test_case_lms_bonus_reference
                         where record_type = 2
                         and banner IN ('CTR', 'PTY')
                         and regexp_replace(keycode, '[^0-9]', '') = '1'
@@ -303,7 +381,8 @@ class BuildTransactionSku:
         ##### [20220915 Brand Offers]##################################################
         ctr_brand_offercode = (hc.sql("""
                                 select distinct trim(bonuscode) as bonuscode , 'Y' as brand_flag
-                                from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                                -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                                from bw_customer_analytics.epcl_test_case_lms_bonus_reference
                                 where record_type = 2
                                 and banner IN ('CTR', 'PTY')
                                 and keycode = 'BRAND'
@@ -347,7 +426,8 @@ class BuildTransactionSku:
                                 variablefactor	,
                                 calculationtype	,
                                 cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as product_tier         
-                        from epsilon_lms_unencrypted_raw.lms_bonus_reference 
+                        -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
+                        from bw_customer_analytics.epcl_test_case_lms_bonus_reference 
                         where record_type = 2
                         -- and banner = 'CTR'
                         and banner IN ('CTR', 'PTY')
@@ -425,6 +505,9 @@ class BuildTransactionSku:
                            .withColumn('p_banner', col('banner'))
                            )  # product X bonus_code level
         ##### [20220915 Brand Offers]##################################################
+
+        # self.hz_store_staging_tbl(bonus_reference, 'hz_epcl_test_case_lms_bonus_reference_debug')
+
         return bonus_reference
 
     def other_bonus_reference(self):
@@ -445,7 +528,141 @@ class BuildTransactionSku:
 
         ))
 
+        # self.hz_store_staging_tbl(ctr_other_bonus, 'hz_epcl_test_case_ctr_other_bonus_debug')
+
         return ctr_other_bonus
+
+
+    def get_epcl_sku_return_df(self, last_batch_ts, new_batch_ts):
+        """
+        updated logic for EPCL
+        :return: All return txns found
+        """
+        
+        find_rtn_ext_txns = (
+            hc.sql(
+                """
+                select cardnumber, originating_transnumber, transnumber, 'I' as product_status, transdate
+                -- from epsilon_lms_encrypted_raw.lms_transaction_summary
+                from bw_customer_analytics.epcl_test_case_lms_transaction_summary
+                where partition_batch_ts between {start_ts} and {end_ts}
+                and transactiontype in ('Return', 'Exchange')
+                and banner in ('CTR', 'PTY')
+                -- varify if we can use this filter when epcl in prd
+                -- and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
+            )
+        )
+        find_rtn_ext_txns.createOrReplaceTempView("find_rtn_ext_txns_view")
+
+        pos_rtn_ext_txns = (
+            hc.sql(
+                """
+                select lms_id, loyalty_card_num, upc, product_number, transaction_unit_price_amt
+                from {CTR_POS_STG_HASH}
+                """.format(#CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos')
+                           CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_void_detail_pos')
+            )
+        )
+        pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")
+
+        sku_return_df = (
+            hc.sql(
+                """
+                select product_number as sku_int, cardnumber, originating_transnumber, transnumber,
+                       product_status, transdate, transaction_unit_price_amt as netcost, 1 as rownumber
+                from find_rtn_ext_txns_view smy
+                left join pos_rtn_ext_txns_view pos
+                on smy.transnumber = pos.lms_id
+                and smy.cardnumber = pos.loyalty_card_num
+                """
+            )
+        )
+
+        return sku_return_df
+
+
+    def get_sku_return_df(self):
+        """
+        Approach 2 -> only determine the start and end dt&ts for each logic by compare to epcl switch date.
+        The EPCL/GC query won't run if date range does not exsits.
+        :return:
+        """
+        sku_return_df_lst = []
+
+        print('==============================Determine GC&EPCL start and end dt&ts Logic==============================')
+        if self.check_date(switch_date=EPCL_SWITCH_DATE):
+            print('Identified as last_batch_ts < epcl switch date, therefore might need to run both GC and EPCL logic')
+            epcl_start_ts, epcl_end_ts = EPCL_START_TS, self.new_batch_ts
+            gc_start_ts, gc_end_ts = self.last_batch_ts, self.new_batch_ts
+            gc_start_dt, gc_end_dt = self.last_batch_dt, GC_END_DT
+
+            if self.new_batch_dt < gc_end_dt:
+                gc_end_dt = self.new_batch_dt
+        else:
+            print('Identified as last_batch_ts >= epcl switch date, therefore run EPCL logic')
+            epcl_start_ts, epcl_end_ts = self.last_batch_ts, self.new_batch_ts
+            # give gc an invalid time range
+            gc_start_ts, gc_end_ts = '29990102000000', '29990101000000'
+            gc_start_dt, gc_end_dt = '2999-01-02', '2999-01-01'
+
+        print('================================GC&EPCL start and end dt&ts Calculated:================================')
+        print('EPCL: start_ts = ' + epcl_start_ts + '\tend_ts = ' + epcl_end_ts)
+        print(' GC : start_ts = ' + gc_start_ts + '\tend_ts = ' + gc_end_ts)
+        print(' GC : start_dt = ' + gc_start_dt + '\tend_dt = ' + gc_end_dt)
+
+        # run each logic if start and end date is valid
+        if epcl_start_ts <= epcl_end_ts:
+            print('running epcl logic')
+            epcl_sku_return_df = self.get_epcl_sku_return_df(epcl_start_ts, epcl_end_ts)
+
+            sku_return_df_lst.append(epcl_sku_return_df)
+
+        if gc_start_ts <= gc_end_ts:
+            print('running gc logic')
+            gc_sku_return_df = (hc.sql("""
+                                                 select 
+                                                    cardnumber, originating_transnumber, transnumber, product_status,
+                                                    transdate, netcost,
+                                                    cast(sku as bigint) as sku_int,
+                                                    -- case when quantity < 0 then 0 else quantity end as qty,
+                                                    ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
+                                                     ORDER BY transdate desc)
+                                                    as rownumber
+                                                 -- from epsilon_lms_encrypted_raw.lms_transaction_detail
+                                                 from bw_customer_analytics.epcl_test_case_lms_transaction_detail
+                                                 where partition_batch_ts between {start_ts} and {end_ts}
+                                                 and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
+                                                 and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
+                                                 and (epcl_profileid is null or trim(epcl_profileid) = '')
+                                                 and record_type = 2
+                                                 and product_status = 'I'
+                                                 and transnumber != originating_transnumber
+                                                 and substr(transnumber, 1,2) = '00' """
+                                       .format(start_ts=gc_start_ts, end_ts=gc_end_ts,
+                                               last_batch_dt=gc_start_dt, new_batch_dt=gc_end_dt))
+                                .filter(col('rownumber') == lit(1))
+                                )
+
+            sku_return_df_lst.append(gc_sku_return_df)
+
+        # Get this function's output dataframe. Also check if the output dataframe is valid
+        lst_size = len(sku_return_df_lst)
+        if lst_size == 2:
+            sku_return_df = sku_return_df_lst[0].unionByName(sku_return_df_lst[1])
+        elif lst_size == 1:
+            sku_return_df = sku_return_df_lst[0]
+        elif lst_size == 0:
+            print('Error: Neither GC or EPCL logic is triggered due to inappropriate time range passed in. '
+                  'From get_sku_return_df()')
+            sku_return_df = None
+        else:
+            print('Error: Unexpected number of dataframes. Expecting 1, or 2 dataframes, but got ' + str(lst_size) +
+                  ' dataframes. From get_sku_return_df()')
+            sku_return_df = None
+
+        return sku_return_df
+
 
     def product_bonus_code_mapping(self):
         """
@@ -458,11 +675,18 @@ class BuildTransactionSku:
         w = Window.partitionBy('transnumber', 'cardnumber').orderBy('orig_transdate')
 
         sku_purchase_df = (hc.sql("""
-                         select *, cast(sku as bigint) as sku_int, 
+                         select 
+                            cardnumber, originating_transnumber, transnumber, product_status,
+                            transdate, netcost,
+                            case 
+                                when cast(split(sku, '_')[1] as bigint) is null then cast(split(sku, '_')[2] as bigint)
+                                else cast(split(sku, '_')[1] as bigint)
+                            end as sku_int,
                             -- case when quantity is Null then -1 else quantity end as qty,
                             ROW_NUMBER() OVER (PARTITION BY transnumber, sku, linenumber
                              ORDER BY transdate asc) as rownumber 
-                         from epsilon_lms_encrypted_raw.lms_transaction_detail -- only bonus-eligible products comes up in this table
+                         -- from epsilon_lms_encrypted_raw.lms_transaction_detail -- only bonus-eligible products comes up in this table
+                         from bw_customer_analytics.epcl_test_case_lms_transaction_detail
                          where partition_batch_ts between {start_ts} and {end_ts}
                          and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}" -- eg. 20180915000000
                          and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}" -- eg. 20190915000000
@@ -475,24 +699,11 @@ class BuildTransactionSku:
                            .filter(col('rownumber') == lit(1))
                            )
 
-        sku_return_df = (hc.sql("""
-                                 select * , cast(sku as bigint) as sku_int, 
-                                    -- case when quantity < 0 then 0 else quantity end as qty,
-                                    ROW_NUMBER() OVER (PARTITION BY originating_transnumber, sku, linenumber
-                                     ORDER BY transdate desc)
-                                    as rownumber 
-                                 from epsilon_lms_encrypted_raw.lms_transaction_detail
-                                 where partition_batch_ts between {start_ts} and {end_ts}
-                                 and to_date(substr(transdate, 1, 10)) >= "{last_batch_dt}"
-                                 and to_date(substr(transdate, 1, 10)) <= "{new_batch_dt}"
-                                 and record_type = 2
-                                 and product_status = 'I'
-                                 and transnumber != originating_transnumber
-                                 and substr(transnumber, 1,2) = '00' """
-                                .format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
-                                        last_batch_dt=self.last_batch_dt, new_batch_dt=self.new_batch_dt))
-                         .filter(col('rownumber') == lit(1))
-                         )
+        sku_return_df = self.get_sku_return_df()
+
+        # cols might need
+        # ['sku_int', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber', 'product_status',
+        #  'transaction_date', 'linenumber', 'netcost']
 
         sku_df = (sku_purchase_df.unionByName(sku_return_df)
                   .withColumn('orig_transdate',
@@ -618,7 +829,8 @@ class BuildTransactionSku:
                                                 collect_set(transactiontype) over (partition by originating_transnumber)  as c1,
                                                 *
                                             from 
-                                                epsilon_lms_encrypted_raw.lms_point_detail 
+                                                -- epsilon_lms_encrypted_raw.lms_point_detail 
+                                                bw_customer_analytics.epcl_test_case_lms_point_detail
                                         where partition_batch_ts between {start_ts} and {end_ts}
                                          -- and partition_batch_ts > 20180915000000
                                          and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
@@ -953,6 +1165,7 @@ class BuildTransactionSku:
         df_coupon = self.get_coupon()
         df_gift_redeem = self.get_gift_redeem()
         df_gift_purchase = self.get_gift_purchase()
+        lms_account_dim = self.get_lms_account_dim()
 
         ctr_issuance = (ctr_other_issuance
                         .join(ctr_product_issuance,
@@ -990,9 +1203,20 @@ class BuildTransactionSku:
                                     when(df_gift_purchase['pos_transaction_id'].isNotNull(), lit('Y'))
                                     .otherwise(lit('N'))
                                     )
+                        .join(lms_account_dim,
+                              [col('loyalty_card_num') == lms_account_dim['cardnumber']],
+                              'left')
                         .select(*self.col_list
                                 )
                         )
+
+        # col_without_profileid = [col for col in self.col_list if col._jc.toString()!='CAST(epcl_profileid AS STRING)']
+        # lms_account_dim = self.get_lms_account_dim()
+        # ctr_issuance = (ctr_issuance.join(lms_account_dim,
+        #                                   [ctr_issuance['loyalty_card_num'] == lms_account_dim['cardnumber']],
+        #                                   'left')
+        #                 .select(*self.col_list)
+        # )
 
         return ctr_issuance
 
@@ -1078,12 +1302,30 @@ if __name__ == '__main__':
     # Write test table End
     ################################################################################################################
 
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write.mode(mode)
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .parquet(tbl_path))
+
+    # (ctr_product_issuance
+    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .write
+    #  .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail_ctr_test")
+    #  # .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail")
+    #  .mode('overwrite')  # archive load 1
+    #  # .mode('append')  # archive load 1
+    #  .option("maxRecordsPerFile", 1000000)
+    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+    #  .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail_ctr_test'))
+    #  # .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail'))
     (ctr_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write.mode(mode)
+     .write.mode('append')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .parquet(tbl_path))
+     .parquet('/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail'))
 
     # # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
     # hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}_ctr""".format(tbl=tblname, suf=suffix))

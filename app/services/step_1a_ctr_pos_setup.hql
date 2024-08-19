@@ -3,9 +3,11 @@
 -- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2023-12-05 --hivevar NEW_BATCH_DT=2023-12-12 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table if exists ${BW}.${ENV}_ctr_pos_detail;
+-- drop table if exists ${BW}.${ENV}_ctr_pos_detail;
+drop table if exists bw_customer_analytics2.hz_epcl_ctr_pos_detail;
 
-create table ${BW}.${ENV}_ctr_pos_detail as
+-- create table ${BW}.${ENV}_ctr_pos_detail as
+create table bw_customer_analytics2.hz_epcl_ctr_pos_detail as
 
 with main_t as (
     select
@@ -525,9 +527,11 @@ from stg_t;
 
 
 --------------------gift card and coupon--------------------
-drop table if exists ${BW}.${ENV}_ctr_gift_redeem_details;
+-- drop table if exists ${BW}.${ENV}_ctr_gift_redeem_details;
+drop table if exists bw_customer_analytics2.hz_epcl_ctr_gift_redeem_details;
 
-create table ${BW}.${ENV}_ctr_gift_redeem_details as
+-- create table ${BW}.${ENV}_ctr_gift_redeem_details as
+create table bw_customer_analytics2.hz_epcl_ctr_gift_redeem_details as
 
 select
     pos_transaction_id,
