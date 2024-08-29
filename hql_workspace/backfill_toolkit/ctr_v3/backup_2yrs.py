@@ -49,7 +49,7 @@ if __name__ == '__main__':
     main_table = hc.sql("""
     select * from bw_customer_analytics_preprod.prd_cia_transaction_detail 
     -- where p_trans_dateid between '20200101' and '20211231'
-    where p_trans_dateid between '20220101' and '20240124'
+    where p_trans_dateid between '20220101' and '20240318'
     -- and p_banner in (
     -- '__HIVE_DEFAULT_PARTITION__',
     -- 'ATF',
@@ -73,7 +73,7 @@ if __name__ == '__main__':
      .write.mode('overwrite')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics_preprod.bk_cia_transaction_detail_20220101_20240124'))
+     .saveAsTable('bw_customer_analytics_preprod.bk_cia_transaction_detail_20220101_20240318'))
     # .saveAsTable('bw_customer_analytics_preprod.bk_cia_transaction_detail_20220101_20230831'))
 
     # SHOW CREATE TABLE bw_customer_analytics_preprod.cia_transaction_summary
