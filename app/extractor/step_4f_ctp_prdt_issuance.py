@@ -35,9 +35,9 @@ sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 # constants
-# EPCL_SWITCH_DATE = (2024, 9, 09)
-# EPCL_START_TS = '20240909000000'
-# GC_END_DT = '2024-09-08'
+# EPCL_SWITCH_DATE = (2024, 9, 16)
+# EPCL_START_TS = '20240916000000'
+# GC_END_DT = '2024-09-15'
 EPCL_SWITCH_DATE = (2023, 2, 1)
 EPCL_START_TS = '20230201000000'
 GC_END_DT = '2023-01-31'
@@ -503,8 +503,8 @@ class BuildTransactionSku:
                  select distinct trim(bonuscode) as bonuscode ,
                  trim(bonuscode) as bc,
                          ruledescription	,
-                         from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
-                         from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                         -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
+                         -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
                          bonusstatus	,
                          description	,
                          shortdesc	,
@@ -517,7 +517,7 @@ class BuildTransactionSku:
                  and banner in ('CTP', 'HUS')
                  and trim(keycode) in ('Product Level 1','Product Level 2')
                  and trim(keyvalue) in ('1001','2001')
-                 and rulestatus = 'A'
+                 -- and rulestatus = 'A'
                  and bonusstatus = 'A'
                  and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                  and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
@@ -527,8 +527,8 @@ class BuildTransactionSku:
         sku = (hc.sql("""
                          select distinct trim(bonuscode) as bonuscode ,
                          ruledescription	,
-                         from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
-                         from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                         -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
+                         -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
                          bonusstatus	,
                          description	,
                          shortdesc	,
@@ -542,7 +542,7 @@ class BuildTransactionSku:
                          where record_type = 2
                          and banner in ('CTP', 'HUS')
                          and trim(keycode) = 'Line Item Sku'
-                         and rulestatus = 'A'
+                         -- and rulestatus = 'A'
                          and bonusstatus = 'A'
                          and cast(keyvalue as bigint) is not null 
                          and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
@@ -558,7 +558,7 @@ class BuildTransactionSku:
 
         product = self.ctp_product_dim
 
-        col_lst = ['bonuscode', 'ruledescription', 'rulestart', 'ruleend',
+        col_lst = ['bonuscode', 'ruledescription', # 'rulestart', 'ruleend',
                    'bonusstatus', 'description', 'shortdesc', 'bonusstart', 'bonusend',
                    'product_number', 'DIVISION_CD', 'LOB_CD', 'CATEGORY_CD',
                    'SUBCATEGORY_CD', 'FINELINE_CD',
@@ -767,8 +767,8 @@ class BuildTransactionSku:
                                  sku_df['sku'] == bonus_ref['product_number'])
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
                      .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
-                     .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
+                     # .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
+                     # .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
                      # .withColumn('net_cost', when(sku_df['netcost'].cast(DoubleType()) >= lit(0),
                      #                              sku_df['netcost'].cast(DoubleType())).otherwise(lit(None)))
                      .select(col_lst)

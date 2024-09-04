@@ -31,12 +31,12 @@ sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 # constants
-# EPCL_SWITCH_DATE = (2024, 9, 09)
-# EPCL_START_TS = '20240909000000'
-# GC_END_DT = '2024-09-08'
-EPCL_SWITCH_DATE = (2024, 5, 12)
-EPCL_START_TS = '20240512000000'
-GC_END_DT = '2024-05-11'
+# EPCL_SWITCH_DATE = (2024, 9, 16)
+# EPCL_START_TS = '20240916000000'
+# GC_END_DT = '2024-09-15'
+EPCL_SWITCH_DATE = (2024, 4, 2)
+EPCL_START_TS = '20240402000000'
+GC_END_DT = '2024-04-01'
 
 
 class BuildTransactionSku:
@@ -324,7 +324,8 @@ class BuildTransactionSku:
             from {CTR_POS_STG_HASH}
                 -- bw_customer_analytics2.prd_ctr_pos_detail
                 """.format(list=self.party_city_store, # CTR_POS_STG_HASH=constants.CTR_POS_STG_HASH[env_code]))
-                           CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_void_detail_pos'))
+                           # CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_void_detail_pos'))
+                           CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos'))
                 .withColumn('lms_transaction_id',
                             when((col('lms_id').isNull()),
                                  concat(
@@ -372,7 +373,7 @@ class BuildTransactionSku:
                         where record_type = 2
                         and banner IN ('CTR', 'PTY')
                         and regexp_replace(keycode, '[^0-9]', '') = '1'
-                        and rulestatus = 'A'
+                        -- and rulestatus = 'A'
                         and bonusstatus = 'A'
                         and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
@@ -386,7 +387,7 @@ class BuildTransactionSku:
                                 where record_type = 2
                                 and banner IN ('CTR', 'PTY')
                                 and keycode = 'BRAND'
-                                and rulestatus = 'A'
+                                -- and rulestatus = 'A'
                                 and bonusstatus = 'A'
                                 and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
@@ -411,12 +412,12 @@ class BuildTransactionSku:
                                 maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
                                 isbase	,
                                 ruledescription	,
-                                from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
-                                from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
-                                case when substring(ruleend, 1, 4) <> '2099'
-                                    then add_months(from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")), 1)
-                                    else from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) 
-                                end as new_ruleend,
+                                -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
+                                -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                                -- case when substring(ruleend, 1, 4) <> '2099'
+                                --     then add_months(from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")), 1)
+                                --     else from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) 
+                                -- end as new_ruleend,
                                 keycode	,
                                 operator,
                                 keyvalue,
@@ -431,7 +432,7 @@ class BuildTransactionSku:
                         where record_type = 2
                         -- and banner = 'CTR'
                         and banner IN ('CTR', 'PTY')
-                        and rulestatus = 'A'
+                        -- and rulestatus = 'A'
                         and bonusstatus = 'A'
                         and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
@@ -447,8 +448,8 @@ class BuildTransactionSku:
                                'bonusstart',
                                'bonusend',
                                'ruledescription',
-                               'rulestart',
-                               'ruleend'
+                               # 'rulestart',
+                               # 'ruleend'
                                )
 
         ctr_tier = (ctr_bonus.join(ctr_tier_offercode, 'bonuscode')
@@ -520,7 +521,7 @@ class BuildTransactionSku:
             from epsilon_lms_unencrypted_raw.lms_bonus_reference
             where record_type = 2
             and banner IN ('CTR', 'PTY')
-            and rulestatus = 'A'
+            -- and rulestatus = 'A'
             and bonusstatus = 'A'
             and trim(bonuscode) NOT LIKE 'B%'
             and trim(bonuscode) NOT LIKE 'R%'
@@ -560,8 +561,8 @@ class BuildTransactionSku:
                 """
                 select lms_id, loyalty_card_num, upc, product_number, transaction_unit_price_amt
                 from {CTR_POS_STG_HASH}
-                """.format(#CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos')
-                           CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_void_detail_pos')
+                """.format(CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_ctr_detail_pos')
+                           # CTR_POS_STG_HASH='bw_customer_analytics2.hz_epcl_void_detail_pos')
             )
         )
         pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")
@@ -747,8 +748,8 @@ class BuildTransactionSku:
                                  'left')
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
                      .filter((sku_df['transaction_date'] <= bonus_ref['new_bonusend']))
-                     .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['new_ruleend']))
+                     # .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
+                     # .filter((sku_df['transaction_date'] <= bonus_ref['new_ruleend']))
                      # .drop(bonus_ref['banner']) # Removed for PTY
                      # .withColumn('net_cost', when(sku_df['netcost'].cast(DoubleType()) >= lit(0),
                      #                              sku_df['netcost'].cast(DoubleType())).otherwise(lit(None))) # type casting in spark, you don't need to care about it

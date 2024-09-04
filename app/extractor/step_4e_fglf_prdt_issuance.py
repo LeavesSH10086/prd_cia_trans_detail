@@ -33,9 +33,9 @@ sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 # constants
-# EPCL_SWITCH_DATE = (2024, 9, 09)
-# EPCL_START_TS = '20240909000000'
-# GC_END_DT = '2024-09-08'
+# EPCL_SWITCH_DATE = (2024, 9, 16)
+# EPCL_START_TS = '20240916000000'
+# GC_END_DT = '2024-09-15'
 EPCL_SWITCH_DATE = (2023, 2, 1)
 EPCL_START_TS = '20230201000000'
 GC_END_DT = '2023-01-31'
@@ -215,7 +215,7 @@ class BuildTransactionSku:
                 where record_type = 2
                 and banner in ('ATF', 'SEF','SRF','HOC')
                 and regexp_replace(keycode, '[^0-9]', '') = '1'
-                and rulestatus = 'A'
+                -- and rulestatus = 'A'
                 and bonusstatus = 'A'
                 and to_date(substr(bonusend, 1, 10)) >= "{start_dt}"
                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}"
@@ -236,8 +236,8 @@ class BuildTransactionSku:
                         maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
                         isbase,
                         ruledescription	,
-                        from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
-                        from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
+                        -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
+                        -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
                         keycode	,
                         operator,
                         -- regexp_replace(trim(keyvalue), '^0','') as keyvalue,
@@ -252,7 +252,7 @@ class BuildTransactionSku:
                 from bw_customer_analytics.epcl_test_case_lms_bonus_reference 
                 where record_type = 2
                 and banner in ('ATF', 'SEF','SRF','HOC')
-                and rulestatus = 'A'
+                -- and rulestatus = 'A'
                 and bonusstatus = 'A'
                 and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
@@ -271,8 +271,8 @@ class BuildTransactionSku:
                                'bonusstart',
                                'bonusend',
                                'ruledescription',
-                               'rulestart',
-                               'ruleend'
+                               # 'rulestart',
+                               # 'ruleend'
                                )
 
         tier = (bonus.join(spc_tier_offercode, ['bonuscode'], 'left')
@@ -328,8 +328,8 @@ class BuildTransactionSku:
                    "maxpervisit",
                    "isbase",
                    "ruledescription",
-                   "rulestart",
-                   "ruleend",
+                   # "rulestart",
+                   # "ruleend",
                    "keycode",
                    "operator",
                    "keyvalue",
@@ -686,8 +686,8 @@ class BuildTransactionSku:
                                   sku_df['banner'] == bonus_ref['banner']])
                      .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
                      .filter((sku_df['transaction_date'] <= bonus_ref['bonusend']))
-                     .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
+                     # .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
+                     # .filter((sku_df['transaction_date'] <= bonus_ref['ruleend']))
                      .drop(bonus_ref['banner'])
                      .select(col_lst)
                      .withColumn('p_banner', sku_df['banner'])
