@@ -107,151 +107,79 @@ if __name__ == '__main__':
     print(tblname)
     print(suffix)
 
-    # hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
+    hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
 
-    # (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}
-    #                 (
-    #                   banner string,
-    #                   store_num string,
-    #                   lms_transaction_id string, --
-    #                   loyalty_card_num string,
-    #                   epcl_profileid string,
-    #                   enrollment_status string,
-    #                   epcl_cardstatus string,
-    #                   suspendedflag string,
-    #                   transactiontype string,
-    #                   product_number string, --
-    #                   digital_product_p_code string,
-    #                   upc_no string,
-    #                   transaction_unit_price_amt double,
-    #                   price double,
-    #                   cost double,
-    #                   deal_num string,
-    #                   deal_year string,
-    #                   national_deal_num string,
-    #                   national_deal_year string,
-    #                   ecomm_order_id string,
-    #                   order_cancel_ind string,
-    #                   ecomm_flag string,
-    #                   quantity double,
-    #                   sales double,
-    #                   transaction_time int, --
-    #                   transaction_date date, --
-    #                   weight double,
-    #                   store_name string,
-    #                   store_province string,
-    #                   store_city string,
-    #                   store_status string,
-    #                   store_postal_code string,
-    #                   store_fsa string,
-    #                   division_cd string,
-    #                   lob_cd string,
-    #                   alt_lob_cd string,
-    #                   sub_lob_cd string,
-    #                   category_cd string,
-    #                   subcategory_cd string,
-    #                   fineline_cd string,
-    #                   brand_name string,
-    #                   sub_brand_name string,
-    #                   other_bonuscode_detail array<map<string,string>>,
-    #                   product_bonuscode_detail array<map<string,string>>,
-    #                   other_loyaltycurrency_earned double,
-    #                   product_loyaltycurrency_earned double,
-    #                   total_loyaltycurrency_earned double,
-    #                   loyaltycurrency_redeemed double,
-    #                   tokens array<string>,
-    #                   lms_transaction_hash_ctfs array<string>,
-    #                   gift_card_redeem_flag string,
-    #                   gift_card_redeem_details array<map<string,string>>,
-    #                   gift_card_purchase_flag string,
-    #                   gift_card_purchase_details array<map<string,string>>,
-    #                   coupon_flag string,
-    #                   coupon_details array<map<string,string>>)
-    #                 PARTITIONED BY (
-    #                   p_banner string,
-    #                   p_trans_monthid string,
-    #                   p_trans_dateid string)
-    #                 STORED AS PARQUET
-    #                 LOCATION
-    #                   'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'
-    #                 TBLPROPERTIES ('external.table.purge'='false')
-    #
-    #                   """.format(
-    #     tbl=tblname, suf=suffix)))
+    (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}
+                    (
+                      banner string,
+                      store_num string,
+                      lms_transaction_id string, --
+                      loyalty_card_num string,
+                      epcl_profileid string,
+                      enrollment_status string,
+                      epcl_cardstatus string,
+                      suspendedflag string,
+                      transactiontype string,
+                      product_number string, --
+                      digital_product_p_code string,
+                      upc_no string,
+                      transaction_unit_price_amt double,
+                      price double,
+                      cost double,
+                      deal_num string,
+                      deal_year string,
+                      national_deal_num string,
+                      national_deal_year string,
+                      ecomm_order_id string,
+                      order_cancel_ind string,
+                      ecomm_flag string,
+                      quantity double,
+                      sales double,
+                      transaction_time int, --
+                      transaction_date date, --
+                      weight double,
+                      store_name string,
+                      store_province string,
+                      store_city string,
+                      store_status string,
+                      store_postal_code string,
+                      store_fsa string,
+                      division_cd string,
+                      lob_cd string,
+                      alt_lob_cd string,
+                      sub_lob_cd string,
+                      category_cd string,
+                      subcategory_cd string,
+                      fineline_cd string,
+                      brand_name string,
+                      sub_brand_name string,
+                      other_bonuscode_detail array<map<string,string>>,
+                      product_bonuscode_detail array<map<string,string>>,
+                      other_loyaltycurrency_earned double,
+                      product_loyaltycurrency_earned double,
+                      total_loyaltycurrency_earned double,
+                      loyaltycurrency_redeemed double,
+                      tokens array<string>,
+                      lms_transaction_hash_ctfs array<string>,
+                      gift_card_redeem_flag string,
+                      gift_card_redeem_details array<map<string,string>>,
+                      gift_card_purchase_flag string,
+                      gift_card_purchase_details array<map<string,string>>,
+                      coupon_flag string,
+                      coupon_details array<map<string,string>>)
+                    PARTITIONED BY (
+                      p_banner string,
+                      p_trans_monthid string,
+                      p_trans_dateid string)
+                    STORED AS PARQUET
+                    LOCATION
+                      'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'
+                    TBLPROPERTIES ('external.table.purge'='false')
 
-    # For EPCL, remove the temporary code and uncomment above original code once finished.
-    hc.sql("""drop table if exists bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail""")
-    (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail
-                        (
-                          banner string,
-                          store_num string,
-                          lms_transaction_id string, --
-                          loyalty_card_num string,
-                          epcl_profileid string,
-                          enrollment_status string,
-                          epcl_cardstatus string,
-                          suspendedflag string,
-                          transactiontype string,
-                          product_number string, --
-                          digital_product_p_code string,
-                          upc_no string,
-                          transaction_unit_price_amt double,
-                          price double,
-                          cost double,
-                          deal_num string,
-                          deal_year string,
-                          national_deal_num string,
-                          national_deal_year string,
-                          ecomm_order_id string,
-                          order_cancel_ind string,
-                          ecomm_flag string,
-                          quantity double,
-                          sales double,
-                          transaction_time int, --
-                          transaction_date date, --
-                          weight double,
-                          store_name string,
-                          store_province string,
-                          store_city string,
-                          store_status string,
-                          store_postal_code string,
-                          store_fsa string,
-                          division_cd string,
-                          lob_cd string,
-                          alt_lob_cd string,
-                          sub_lob_cd string,
-                          category_cd string,
-                          subcategory_cd string,
-                          fineline_cd string,
-                          brand_name string,
-                          sub_brand_name string,
-                          other_bonuscode_detail array<map<string,string>>,
-                          product_bonuscode_detail array<map<string,string>>,
-                          other_loyaltycurrency_earned double,
-                          product_loyaltycurrency_earned double,
-                          total_loyaltycurrency_earned double,
-                          loyaltycurrency_redeemed double,
-                          tokens array<string>,
-                          lms_transaction_hash_ctfs array<string>,
-                          gift_card_redeem_flag string,
-                          gift_card_redeem_details array<map<string,string>>,
-                          gift_card_purchase_flag string,
-                          gift_card_purchase_details array<map<string,string>>,
-                          coupon_flag string,
-                          coupon_details array<map<string,string>>)
-                        PARTITIONED BY (
-                          p_banner string,
-                          p_trans_monthid string,
-                          p_trans_dateid string)
-                        STORED AS PARQUET
-                        LOCATION
-                          'hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail'
-                        TBLPROPERTIES ('external.table.purge'='false')
+                      """.format(
+        tbl=tblname, suf=suffix)))
 
-                          """))
-
-    # hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL[env_code], suffix=suffix))
-    hc.sql('''MSCK REPAIR TABLE bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail''')
+    hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL[env_code], suffix=suffix))
 
     print("--- %s seconds before sc.stop()---" % (time.time() - start_time))
 

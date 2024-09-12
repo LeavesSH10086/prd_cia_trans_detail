@@ -33,12 +33,8 @@ sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 # constants
-# EPCL_SWITCH_DATE = (2024, 9, 16)
-# EPCL_START_TS = '20240916000000'
-# GC_END_DT = '2024-09-15'
-EPCL_SWITCH_DATE = (2023, 2, 1)
-EPCL_START_TS = '20230201000000'
-GC_END_DT = '2023-01-31'
+EPCL_SWITCH_DATE = (2024, 9, 16)
+EPCL_START_TS = '20240916000000'
 
 
 
@@ -134,16 +130,11 @@ class BuildTransactionSku:
                          ]
 
 
-    def hz_show_staging_tbl(self, df, tbl_name):
-        print("====="*20)
-        print("Showing " + tbl_name)
-        df.show(20, truncate=False)
-
     def check_date(self, switch_date):
         """
         Check if we need to use old GC logic or new EPCL logic.
-        If start date before 2024-08-12, then use GC logic
-        If start date is/after 2024-08-12, then use EPCL logic
+        If start date before 2024-09-16, then use GC and EPCL logic
+        If start date is/after 2024-09-16, then use EPCL logic
 
         :param switch_date: The switching date that we are checking
         :return:
@@ -151,8 +142,8 @@ class BuildTransactionSku:
                 beyond 2022-03-24 --> True
                 after 2022-03-25 --> False
             For EPCL:
-                date < 2024-08-12 --> True
-                date >= 2024-08-12 --> False
+                date < 2024-09-16 --> True
+                date >= 2024-09-16 --> False
         """
 
         # Start date:
@@ -171,12 +162,9 @@ class BuildTransactionSku:
                 """
                 select cardnumber, epcl_profileid, enrollment_status, epcl_cardstatus, suspendedflag, 
                 to_date(batch_ts) as account_dt
-                -- from epsilon_lms_encrypted_raw.lms_transaction_detail
-                from bw_customer_analytics.epcl_test_case_lms_customer_account
+                from epsilon_lms_encrypted_raw.lms_customer_account
                 where to_date(concat(substr(partition_batch_ts,1,4), '-', substr(partition_batch_ts,5,2),'-',substr(partition_batch_ts,7,2))) >= date_sub(to_date('{date}'), 4)
-                """.format(#date=self.new_batch_dt)
-                    date='2024-07-05')
-
+                """.format(date=self.new_batch_dt)
             ).withColumn('row_num', row_number().over(w))
             .filter(col('row_num') == lit(1))
             .drop('row_num')
@@ -210,8 +198,7 @@ class BuildTransactionSku:
                 select distinct 
                 trim(bonuscode) as bonuscode , 
                 'Y' as tier_flag
-                -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
-                from bw_customer_analytics.epcl_test_case_lms_bonus_reference
+                from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
                 and banner in ('ATF', 'SEF','SRF','HOC')
                 and regexp_replace(keycode, '[^0-9]', '') = '1'
@@ -248,8 +235,7 @@ class BuildTransactionSku:
                         variablefactor,
                         calculationtype	
                         , cast(regexp_replace(keycode, '[^0-9]', '') as int) as pt         
-                -- from epsilon_lms_unencrypted_raw.lms_bonus_reference
-                from bw_customer_analytics.epcl_test_case_lms_bonus_reference 
+                from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
                 and banner in ('ATF', 'SEF','SRF','HOC')
                 -- and rulestatus = 'A'
@@ -448,8 +434,7 @@ class BuildTransactionSku:
             from {tbl}
             where transaction_date >= "{start_dt}"
             and transaction_date <= "{end_dt}" --'2018-09-15' transaction_date = '2018-12-06'
-            """.format(#tbl=constants.FGLF_POS_STG_HASH[env_code],
-                       tbl='bw_customer_analytics2.hz_epcl_fglf_detail_pos',
+            """.format(tbl=constants.FGLF_POS_STG_HASH[env_code],
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt))
                            )
@@ -501,8 +486,10 @@ class BuildTransactionSku:
 
     def get_epcl_sku_return_df(self, last_batch_ts, new_batch_ts):
         """
-        This is the EPCL logic for getting all the items involved in return and exchange transactions.
-        :return: All return&exchange txns found
+        updated logic for EPCL
+        Find all return & exchange transactions from lms_transaction_summary, and get the return & exchange txns'
+        item level information from the POS
+        :return: All return & exchange txns found
         """
 
         find_rtn_ext_txns = (
@@ -511,13 +498,11 @@ class BuildTransactionSku:
                 select cardnumber, originating_transnumber, transnumber, 'I' as product_status,
                 from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
                                              'yyyy-MM-ddHH:mm:ss')) as transdate
-                -- from epsilon_lms_encrypted_raw.lms_transaction_summary
-                from bw_customer_analytics.epcl_test_case_lms_transaction_summary
+                from epsilon_lms_encrypted_raw.lms_transaction_summary
                 where partition_batch_ts between {start_ts} and {end_ts}
                 and transactiontype in ('Return', 'Exchange')
                 and banner in ('HOC', 'ATF', 'SEF', 'SRF')
-                -- varify if we can use this filter when epcl in prd
-                -- and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                and (epcl_profileid is not null and trim(epcl_profileid) <> '')
                 """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
             )
         )
@@ -528,7 +513,7 @@ class BuildTransactionSku:
                 """
                 select lms_transaction_id, barcode
                 from {CTP_POS_STG_HASH}
-                """.format(CTP_POS_STG_HASH='bw_customer_analytics2.hz_epcl_fglf_detail_pos')
+                """.format(CTP_POS_STG_HASH=constants.FGLF_POS_STG_HASH[env_code])
             )
         )
         pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")
@@ -550,7 +535,7 @@ class BuildTransactionSku:
 
     def get_sku_return_df(self):
         """
-        Approach 2 -> First determine the start and end dt&ts for each logic by comparing to epcl switch date.
+        Determine the start and end dt&ts for each logic by comparing to the epcl switch date.
         The EPCL/GC query won't run if date range is not valid:
             - the time range from 2024-01-01 to 2024-05-01 is a valid time range
             - the time range from 2024-05-01 to 2024-01-01 is an invalid time range
@@ -558,17 +543,17 @@ class BuildTransactionSku:
         """
         sku_return_df_lst = []
 
-        print('==============================Determine GC&EPCL start and end dt&ts Logic==============================')
+        print('=================================Determine GC&EPCL start and end dt&ts=================================')
         if self.check_date(switch_date=EPCL_SWITCH_DATE):
-            print('Identified as last_batch_ts < epcl switch date, therefore might need to run both GC and EPCL logic')
+            print('last_batch_ts < epcl switch date, therefore might need to run both GC and EPCL logic')
             epcl_start_ts, epcl_end_ts = EPCL_START_TS, self.new_batch_ts
             gc_start_ts, gc_end_ts = self.last_batch_ts, self.new_batch_ts
-            gc_start_dt, gc_end_dt = self.last_batch_dt, GC_END_DT
+            gc_start_dt, gc_end_dt = self.last_batch_dt, EPCL_START_TS
 
             if self.new_batch_dt < gc_end_dt:
                 gc_end_dt = self.new_batch_dt
         else:
-            print('Identified as last_batch_ts >= epcl switch date, therefore run EPCL logic')
+            print('last_batch_ts >= epcl switch date, therefore run EPCL logic')
             epcl_start_ts, epcl_end_ts = self.last_batch_ts, self.new_batch_ts
             # give gc an invalid time range
             gc_start_ts, gc_end_ts = '29990102000000', '29990101000000'
@@ -605,8 +590,8 @@ class BuildTransactionSku:
                                      and transnumber != originating_transnumber
                                      and  substr(transnumber, 1,3) in ('HOC', 'ATF', 'SEF', 'SRF') """
                                     # 20171207000000 and 20180623999999
-                                    .format(start_ts=self.last_batch_ts, end_ts=self.new_batch_ts,
-                                            last_batch_dt=self.last_batch_dt, new_batch_dt=self.new_batch_dt))
+                                    .format(start_ts=gc_start_ts, end_ts=gc_end_ts,
+                                            last_batch_dt=gc_start_dt, new_batch_dt=gc_end_dt))
                              .filter(col('rownumber') == lit(1)))
 
             sku_return_df_lst.append(gc_sku_return_df)
@@ -618,7 +603,7 @@ class BuildTransactionSku:
         elif lst_size == 1:
             sku_return_df = sku_return_df_lst[0]
         elif lst_size == 0:
-            # should raise error here
+            # should raise error instead of printing
             print('Error: Neither GC or EPCL logic is triggered due to inappropriate time range passed in. '
                   'From get_sku_return_df()')
             sku_return_df = None
@@ -637,7 +622,7 @@ class BuildTransactionSku:
         sku_purchase_df = (hc.sql("""
                                  select 
                                     cardnumber, originating_transnumber, transnumber, product_status, transdate,
-                                    regexp_replace(split(trim(sku), '_')[1], '^0+','') as barcode, 
+                                    regexp_replace(coalesce(split(trim(sku), '_')[1], trim(sku)), '^0+', '') as barcode,
                                     ROW_NUMBER() OVER (PARTITION BY transnumber, sku, linenumber
                                                        ORDER BY transdate asc)
                                     as rownumber 
@@ -824,8 +809,7 @@ class BuildTransactionSku:
                             collect_set(transactiontype) over (partition by originating_transnumber)  as c1,
                             *
                         from 
-                            -- epsilon_lms_encrypted_raw.lms_point_detail 
-                            bw_customer_analytics.epcl_test_case_lms_point_detail
+                            epsilon_lms_encrypted_raw.lms_point_detail
                         where 
                         partition_batch_ts between {start_ts} and {end_ts}
                         and to_date(substr(pointdate, 1, 10)) >= "{last_batch_dt}"
@@ -1313,27 +1297,15 @@ if __name__ == '__main__':
     elif load_type == 'D':
         suffix = '_backfill_other_20171201_20181231'
 
-    # (product_issuance
-    #  .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .write.mode('append')
-    #  .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-    #  .option("maxRecordsPerFile", 1000000)
-    #  # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
-    #  #          .format(tblname=tblname.lower())))
-    #  .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-    #           .format(tblname=tblname.lower(), suf=suffix)))
-
     (product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail_fglf_test")
-     # .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_epcl_test_case_cia_transaction_detail")
-     .mode('overwrite')  # archive load 1
-     .option("maxRecordsPerFile", 1000000)
+     .write.mode('append')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail_fglf_test'))
-     # .saveAsTable('bw_customer_analytics2.hz_epcl_test_case_cia_transaction_detail'))
-
+     .option("maxRecordsPerFile", 1000000)
+     # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
+     #          .format(tblname=tblname.lower())))
+     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
+              .format(tblname=tblname.lower(), suf=suffix)))
 
     sc.stop()
 
