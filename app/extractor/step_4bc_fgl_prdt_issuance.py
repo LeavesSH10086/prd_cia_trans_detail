@@ -33,6 +33,7 @@ sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 # constants
 EPCL_SWITCH_DATE = (2024, 9, 16)
 EPCL_START_TS = '20240916000000'
+AUDITWORKS_SWITCH_DATE = (2022, 3, 25)
 
 
 class BuildTransactionSku:

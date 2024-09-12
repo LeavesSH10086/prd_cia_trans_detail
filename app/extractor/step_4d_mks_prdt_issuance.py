@@ -916,8 +916,7 @@ class BuildTransactionSku:
                             collect_set(transactiontype) over (partition by originating_transnumber)  as c1,
                             *
                         from 
-                            -- epsilon_lms_encrypted_raw.lms_point_detail
-                            bw_customer_analytics.epcl_test_case_lms_point_detail  
+                            epsilon_lms_encrypted_raw.lms_point_detail
                         where 
                         --partition_batch_ts between {start_ts} and {end_ts}
                         partition_batch_ts >= {start_ts} 
