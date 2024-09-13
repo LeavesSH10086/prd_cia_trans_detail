@@ -35,8 +35,9 @@ sys.path.remove("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
 
 # constants
-EPCL_SWITCH_DATE = (2024, 9, 16)
-EPCL_START_TS = '20240916000000'
+EPCL_SWITCH_DATE = (2024, 9, 17)
+EPCL_START_TS = '20240917000000'
+EPCL_START_DT = '2024-09-17'
 
 
 class BuildTransactionSku:
@@ -224,8 +225,8 @@ class BuildTransactionSku:
     def check_date(self, switch_date):
         """
         Check if we need to use old GC logic or new EPCL logic.
-        If start date before 2024-09-16, then use GC and EPCL logic
-        If start date is/after 2024-09-16, then use EPCL logic
+        If start date before 2024-09-17, then use GC and EPCL logic
+        If start date is/after 2024-09-17, then use EPCL logic
 
         :param switch_date: The switching date that we are checking
         :return:
@@ -233,8 +234,8 @@ class BuildTransactionSku:
                 beyond 2022-03-24 --> True
                 after 2022-03-25 --> False
             For EPCL:
-                date < 2024-09-16 --> True
-                date >= 2024-09-16 --> False
+                date < 2024-09-17 --> True
+                date >= 2024-09-17 --> False
         """
 
         # Start date:
@@ -630,8 +631,8 @@ class BuildTransactionSku:
         if self.check_date(switch_date=EPCL_SWITCH_DATE):
             print('last_batch_ts < epcl switch date, therefore might need to run both GC and EPCL logic')
             epcl_start_ts, epcl_end_ts = EPCL_START_TS, self.new_batch_ts
-            gc_start_ts, gc_end_ts = self.last_batch_ts, self.new_batch_ts
-            gc_start_dt, gc_end_dt = self.last_batch_dt, EPCL_START_TS
+            gc_start_ts, gc_end_ts = self.last_batch_ts, EPCL_START_TS
+            gc_start_dt, gc_end_dt = self.last_batch_dt, EPCL_START_DT
 
             if self.new_batch_dt < gc_end_dt:
                 gc_end_dt = self.new_batch_dt
