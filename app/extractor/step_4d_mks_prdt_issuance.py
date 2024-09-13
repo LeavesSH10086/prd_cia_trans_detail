@@ -649,8 +649,8 @@ class BuildTransactionSku:
             hc.sql(
                 """
                 select lms_transaction_id, product_num as product_number, transaction_unit_price_amt as netcost
-                from {FGL_POS_STG_HASH}
-                """.format(FGL_POS_STG_HASH=constants.MAKRS_POS_STG_HASH[env_code])
+                from {MRK_POS_STG_HASH}
+                """.format(MRK_POS_STG_HASH=constants.MAKRS_POS_STG_HASH[env_code])
             )
         )
         pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")

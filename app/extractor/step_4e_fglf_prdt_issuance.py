@@ -513,8 +513,8 @@ class BuildTransactionSku:
             hc.sql(
                 """
                 select lms_transaction_id, barcode
-                from {CTP_POS_STG_HASH}
-                """.format(CTP_POS_STG_HASH=constants.FGLF_POS_STG_HASH[env_code])
+                from {FGLF_POS_STG_HASH}
+                """.format(FGLF_POS_STG_HASH=constants.FGLF_POS_STG_HASH[env_code])
             )
         )
         pos_rtn_ext_txns.createOrReplaceTempView("pos_rtn_ext_txns_view")
