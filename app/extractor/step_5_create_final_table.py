@@ -115,6 +115,10 @@ if __name__ == '__main__':
                       store_num string,
                       lms_transaction_id string, --
                       loyalty_card_num string,
+                      epcl_profileid string,
+                      enrollment_status string,
+                      epcl_cardstatus string,
+                      suspendedflag string,
                       transactiontype string,
                       product_number string, --
                       digital_product_p_code string,
