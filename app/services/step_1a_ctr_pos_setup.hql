@@ -544,6 +544,60 @@ group by pos_transaction_id
 ;
 
 
+drop table if exists ${BW}.${ENV}_ctr_gift_purchase_details;
+
+create table ${BW}.${ENV}_ctr_gift_purchase_details as
+
+select pos_transaction_id,
+    collect_set (
+        map(
+            "gift_card_pid", cast(b.product_number as string),
+            "quantity", cast(b.qty as string),
+            "gift_card_fineline_nm", cast(c.fineline_nm as string),
+            "gift_card_short_desc", cast(c.ctr_product_en_short_desc as string)
+            )
+        ) as gift_card_purchase_details
+from
+    (
+        select
+        a.pos_transaction_id,
+        a.product_number,
+        sum(a.qty) as qty
+    from (
+        select
+            pos_transaction_id,
+            cast(receipt_product_num as bigint) as product_number,
+            case
+                when item_transaction_qty > 0 then item_transaction_qty
+                when item_return_qty < 0 then item_return_qty
+                else 0
+            end as qty
+            from eim_encrypted.base_ctr_sales_item_fct
+            where transaction_date between '${LAST_BATCH_DT}' and '${NEW_BATCH_DT}'
+        ) a
+    group by
+        a.pos_transaction_id,
+        a.product_number
+    ) b
+
+inner join
+
+    (
+        select
+            distinct cast(product_num as bigint) as product_number,
+                     upper(fineline_nm) as fineline_nm,
+                     upper(ctr_product_en_short_desc) as ctr_product_en_short_desc
+        from eim_unencrypted.base_ctr_product_current_dim
+        where merch_division_cd = "NM"
+            and upper(fineline_nm) like "%GIFT CARDS%"
+            and upper(ctr_product_en_short_desc) not like "%ACTIVATION%"
+            and product_num_source_cd in ('IMS','MDM')
+    ) c
+on b.product_number = c.product_number
+group by b.pos_transaction_id
+;
+
+
 drop table if exists ${BW}.${ENV}_ctr_coupon_details;
 
 create table ${BW}.${ENV}_ctr_coupon_details (

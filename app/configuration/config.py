@@ -106,6 +106,8 @@ class CiaTransDetailConfig(object):
                                'qat': 'bw_customer_analytics2.qat_fglf_gift_redeem_details'}
 
     # Step_1a/c/d/e/f gift card purchase
+    CTR_GIFT_PURCHASE_DETAIL = {'prd': 'bw_customer_analytics2.prd_ctr_gift_purchase_details',
+                              'qat': 'bw_customer_analytics2.qat_ctr_gift_purchase_details'}
     MKS_GIFT_PURCHASE_DETAIL = {'prd': 'bw_customer_analytics2.prd_mks_gift_purchase_details',
                                 'qat': 'bw_customer_analytics2.qat_mks_gift_purchase_details'}
     FGL_GIFT_PURCHASE_DETAIL = {'prd': 'bw_customer_analytics2.prd_fgl_gift_purchase_details',

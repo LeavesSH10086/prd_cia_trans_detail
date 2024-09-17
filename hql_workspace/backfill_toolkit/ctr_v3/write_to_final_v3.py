@@ -38,7 +38,7 @@ if __name__ == '__main__':
 
     hc.setConf("hive.exec.dynamic.partition", "true")
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
-    hc.setConf("parquet.avro.write-old-list-structure", "false")
+    # hc.setConf("parquet.avro.write-old-list-structure", "false")
 
     hc.sql("SET hive.mapred.supports.subdirectories=true")
     hc.sql("SET mapreduce.input.fileinputformat.input.dir.recursive=true")
@@ -103,61 +103,62 @@ if __name__ == '__main__':
 
     main_table = hc.sql("""
     select  
-banner ,
-store_num ,
-lms_transaction_id , --
-loyalty_card_num ,
-transactiontype ,
-product_number , --
-digital_product_p_code ,
-upc_no ,
-transaction_unit_price_amt ,
-price ,
-cost ,
-deal_num ,
-deal_year ,
-national_deal_num ,
-national_deal_year ,
-ecomm_order_id ,
-order_cancel_ind ,
-ecomm_flag ,
-quantity ,
-sales ,
-transaction_time , --
-transaction_date , --
-weight ,
-store_name ,
-store_province ,
-store_city ,
-store_status ,
-store_postal_code ,
-store_fsa ,
-division_cd ,
-lob_cd ,
-alt_lob_cd ,
-sub_lob_cd ,
-category_cd ,
-subcategory_cd ,
-fineline_cd ,
-brand_name ,
-sub_brand_name ,
-other_bonuscode_detail ,
-product_bonuscode_detail ,
-other_loyaltycurrency_earned ,
-product_loyaltycurrency_earned ,
-total_loyaltycurrency_earned ,
-loyaltycurrency_redeemed ,
-tokens ,
-lms_transaction_hash_ctfs ,
-gift_card_redeem_flag ,
-gift_card_redeem_details ,
-gift_card_purchase_flag ,
-gift_card_purchase_details ,
-coupon_flag ,
-coupon_details ,
-p_banner ,
-p_trans_monthid ,
-p_trans_dateid 
+-- banner ,
+-- store_num ,
+-- lms_transaction_id , --
+-- loyalty_card_num ,
+-- transactiontype ,
+-- product_number , --
+-- digital_product_p_code ,
+-- upc_no ,
+-- transaction_unit_price_amt ,
+-- price ,
+-- cost ,
+-- deal_num ,
+-- deal_year ,
+-- national_deal_num ,
+-- national_deal_year ,
+-- ecomm_order_id ,
+-- order_cancel_ind ,
+-- ecomm_flag ,
+-- quantity ,
+-- sales ,
+-- transaction_time , --
+-- transaction_date , --
+-- weight ,
+-- store_name ,
+-- store_province ,
+-- store_city ,
+-- store_status ,
+-- store_postal_code ,
+-- store_fsa ,
+-- division_cd ,
+-- lob_cd ,
+-- alt_lob_cd ,
+-- sub_lob_cd ,
+-- category_cd ,
+-- subcategory_cd ,
+-- fineline_cd ,
+-- brand_name ,
+-- sub_brand_name ,
+-- other_bonuscode_detail ,
+-- product_bonuscode_detail ,
+-- other_loyaltycurrency_earned ,
+-- product_loyaltycurrency_earned ,
+-- total_loyaltycurrency_earned ,
+-- loyaltycurrency_redeemed ,
+-- tokens ,
+-- lms_transaction_hash_ctfs ,
+-- gift_card_redeem_flag ,
+-- gift_card_redeem_details ,
+-- gift_card_purchase_flag ,
+-- gift_card_purchase_details ,
+-- coupon_flag ,
+-- coupon_details ,
+-- p_banner ,
+-- p_trans_monthid ,
+-- p_trans_dateid 
+    *
     from
     bw_customer_analytics_preprod.qat_cia_transaction_detail 
     -- where p_banner IN 
@@ -174,19 +175,21 @@ p_trans_dateid
     -- 'HOC',
     -- 'SEF')
     -- where p_trans_dateid BETWEEN '20200101' AND '20211231' 
-    where p_trans_dateid BETWEEN '20200101' AND '20201231' 
-    -- where p_trans_dateid BETWEEN '20220101' AND '20240301' 
+    where p_trans_dateid BETWEEN '20200101' AND '20240318' 
+    -- where p_trans_dateid BETWEEN '20220101' AND '20240318' 
     """)
 
     tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail'
 
     # main_table.select(*col_list).printSchema()
 
-    (main_table.select(*col_list)
+    (main_table
+     # .select(*col_list)
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .write.mode('append')
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
-     .option("maxRecordsPerFile", 1000000).option('dropFieldIfAllNull', True)
+     .option("maxRecordsPerFile", 1000000)
+     # .option('dropFieldIfAllNull', True)
      .parquet(tbl_path)
      )
 
