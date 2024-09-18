@@ -197,50 +197,50 @@ class BuildTransactionSku:
     def lms_bonus_reference(self):
         spc_tier_offercode = (hc.sql("""
                 select distinct 
-                trim(bonuscode) as bonuscode , 
+                trim(regexp_replace(bonuscode,'"','')) as bonuscode , 
                 'Y' as tier_flag
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
-                and banner in ('ATF', 'SEF','SRF','HOC')
-                and regexp_replace(keycode, '[^0-9]', '') = '1'
+                and regexp_replace(banner,'"','') in ('ATF', 'SEF','SRF','HOC')
+                and regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') = '1'
                 -- and rulestatus = 'A'
-                and bonusstatus = 'A'
+                and regexp_replace(bonusstatus,'"','') = 'A'
                 and to_date(substr(bonusend, 1, 10)) >= "{start_dt}"
                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}"
                 """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                               )
 
         bonus = (hc.sql("""select distinct 
-                        banner,
-                        bonuscode,
-                        bonusstatus,
-                        description,
-                        shortdesc,
+                        regexp_replace(banner,'"','') as banner,
+                        regexp_replace(bonuscode,'"','') as bonuscode,
+                        regexp_replace(bonusstatus,'"','') as bonusstatus,
+                        regexp_replace(description,'"','') as description,
+                        regexp_replace(shortdesc,'"','') as shortdesc,
                         from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                         from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
-                        fixedpoints, --(BONUS_POINT_FIXED_VALUE_QTY)
-                        pointtype,
-                        maxperperiod,
-                        maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
-                        isbase,
-                        ruledescription	,
+                        regexp_replace(fixedpoints,'"','') as fixedpoints, --(BONUS_POINT_FIXED_VALUE_QTY)
+                        regexp_replace(pointtype,'"','') as pointtype,
+                        regexp_replace(maxperperiod,'"','') as maxperperiod,
+                        regexp_replace(maxpervisit,'"','') as maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
+                        regexp_replace(isbase,'"','') as isbase,
+                        regexp_replace(ruledescription,'"','') as ruledescription,
                         -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
                         -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
-                        keycode	,
-                        operator,
+                        regexp_replace(keycode,'"','') as keycode	,
+                        regexp_replace(operator,'"','') as operator,
                         -- regexp_replace(trim(keyvalue), '^0','') as keyvalue,
-                        trim(keyvalue) as keyvalue, 
-                        type,
-                        pointcap, -- (BONUS_POINT_LIFETIME_CAP_QTY)
-                        pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
-                        variablefactor,
-                        calculationtype	
-                        , cast(regexp_replace(keycode, '[^0-9]', '') as int) as pt         
+                        regexp_replace(trim(regexp_replace(keyvalue,'"','')), '^0+','') as keyvalue,
+                        regexp_replace(type,'"','') as type,
+                        regexp_replace(pointcap,'"','') as pointcap, -- (BONUS_POINT_LIFETIME_CAP_QTY)
+                        regexp_replace(pointcapperiod,'"','') as pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
+                        regexp_replace(variablefactor,'"','') as variablefactor	,
+                        regexp_replace(calculationtype,'"','') as calculationtype,
+                        cast(regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') as bigint) as pt        
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
-                and banner in ('ATF', 'SEF','SRF','HOC')
+                and regexp_replace(banner,'"','') in ('ATF', 'SEF','SRF','HOC')
                 -- and rulestatus = 'A'
-                and bonusstatus = 'A'
+                and regexp_replace(bonusstatus,'"','') = 'A'
                 and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                 """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
