@@ -399,7 +399,12 @@ class BuildTransactionSku:
                                 regexp_replace(pointcapperiod,'"','') as pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
                                 regexp_replace(variablefactor,'"','') as variablefactor	,
                                 regexp_replace(calculationtype,'"','') as calculationtype	,
-                                cast(regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') as bigint) as product_tier         
+                                cast(regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') as bigint) as product_tier,
+                                ROW_NUMBER() OVER (PARTITION BY 
+                                                        regexp_replace(bonuscode,'"',''), 
+                                                        regexp_replace(banner,'"',''), 
+                                                        regexp_replace(keycode,'"',''), 
+                                                        regexp_replace(keyvalue,'"','') ORDER BY batch_ts desc) as rownumber 
                         from epsilon_lms_unencrypted_raw.lms_bonus_reference
                         where record_type = 2
                         -- and banner = 'CTR'
@@ -410,6 +415,7 @@ class BuildTransactionSku:
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                         """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt)
                             )
+                     .filter(col('rownumber') == lit(1))
                      )
 
         w = Window.partitionBy('banner',

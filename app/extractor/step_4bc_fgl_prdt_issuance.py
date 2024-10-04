@@ -390,7 +390,12 @@ class BuildTransactionSku:
                         regexp_replace(pointcapperiod,'"','') as pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
                         regexp_replace(variablefactor,'"','') as variablefactor	,
                         regexp_replace(calculationtype,'"','') as calculationtype,
-                        cast(regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') as bigint) as pt         
+                        cast(regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') as bigint) as pt,
+                        ROW_NUMBER() OVER (PARTITION BY 
+                                                regexp_replace(bonuscode,'"',''), 
+                                                regexp_replace(banner,'"',''), 
+                                                regexp_replace(keycode,'"',''), 
+                                                regexp_replace(keyvalue,'"','') ORDER BY batch_ts desc) as rownumber 
                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                 where record_type = 2
                 and regexp_replace(banner,'"','') in ('SPC', 'ATM', 'PHL')
@@ -399,6 +404,7 @@ class BuildTransactionSku:
                 and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                 """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
+                 .filter(col('rownumber') == lit(1))
                  .withColumn('product_tier',
                              when(trim(col('keycode')) == lit('Line Item Sku'), lit(7))
                              .otherwise(col('pt'))
