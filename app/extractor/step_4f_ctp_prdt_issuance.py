@@ -579,14 +579,20 @@ class BuildTransactionSku:
         find_rtn_ext_txns = (
             hc.sql(
                 """
-                select distinct cardnumber, originating_transnumber, transnumber, 'I' as product_status,
-                from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
-                                             'yyyy-MM-ddHH:mm:ss')) as transdate
-                from epsilon_lms_encrypted_raw.lms_transaction_summary
-                where partition_batch_ts between {start_ts} and {end_ts}
-                and transactiontype in ('Return', 'Exchange')
-                and banner in ('CTP', 'HUS')
-                and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                select distinct cardnumber, originating_transnumber, transnumber, product_status, transdate
+                from (
+                    select cardnumber, originating_transnumber, transnumber, 'I' as product_status, 
+                        from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
+                                'yyyy-MM-ddHH:mm:ss')) as transdate,
+                        ROW_NUMBER() OVER(PARTITION BY cardnumber, originating_transnumber, transnumber
+                                                ORDER BY transdate desc) as rn
+                    from epsilon_lms_encrypted_raw.lms_transaction_summary
+                    where partition_batch_ts between {start_ts} and {end_ts}
+                    and transactiontype in ('Return', 'Exchange')
+                    and banner in ('CTP', 'HUS')
+                    and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                ) as a
+                where a.rn = 1
                 """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
             )
         )
