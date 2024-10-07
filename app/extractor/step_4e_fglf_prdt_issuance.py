@@ -502,7 +502,7 @@ class BuildTransactionSku:
         find_rtn_ext_txns = (
             hc.sql(
                 """
-                select cardnumber, originating_transnumber, transnumber, 'I' as product_status,
+                select distinct cardnumber, originating_transnumber, transnumber, 'I' as product_status,
                 from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
                                              'yyyy-MM-ddHH:mm:ss')) as transdate
                 from epsilon_lms_encrypted_raw.lms_transaction_summary
