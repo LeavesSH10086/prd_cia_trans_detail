@@ -519,7 +519,7 @@ class BuildTransactionSku:
         find_rtn_ext_txns = (
             hc.sql(
                 """
-                select cardnumber, originating_transnumber, transnumber, 'I' as product_status, transdate
+                select distinct cardnumber, originating_transnumber, transnumber, 'I' as product_status, transdate
                 from epsilon_lms_encrypted_raw.lms_transaction_summary
                 where partition_batch_ts between {start_ts} and {end_ts}
                 and transactiontype in ('Return', 'Exchange')
