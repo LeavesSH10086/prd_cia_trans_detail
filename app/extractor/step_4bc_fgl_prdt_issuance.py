@@ -1036,7 +1036,7 @@ class BuildTransactionSku:
         find_rtn_ext_txns = (
             hc.sql(
                 """
-                select distinct cardnumber, originating_transnumber, transnumber, product_status, transdate
+                select distinct cardnumber, originating_transnumber, transnumber, product_status, trans_date
                 from (
                     select cardnumber, originating_transnumber, transnumber, 'I' as product_status, 
                         from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
