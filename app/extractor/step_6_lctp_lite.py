@@ -19,7 +19,7 @@ if __name__ == '__main__':
     print("starting back up")
 
     conf = SparkConf()
-    conf.setAppName("Prepare LCTP Summary for Last 2 years")
+    conf.setAppName("Prepare LCTP Detail for Last 2 years")
     print("This is the name of the script: ", sys.argv[0])
 
     minExecutors = 25
