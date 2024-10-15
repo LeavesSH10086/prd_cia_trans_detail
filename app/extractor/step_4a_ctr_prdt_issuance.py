@@ -342,74 +342,80 @@ class BuildTransactionSku:
                 """
 
         ctr_tier_offercode = (hc.sql("""
-                        select distinct trim(bonuscode) as bonuscode , 'Y' as tier_flag
+                        select distinct trim(regexp_replace(bonuscode,'"','')) as bonuscode , 'Y' as tier_flag
                         from epsilon_lms_unencrypted_raw.lms_bonus_reference
                         where record_type = 2
-                        and banner IN ('CTR', 'PTY')
-                        and regexp_replace(keycode, '[^0-9]', '') = '1'
+                        and regexp_replace(banner,'"','') IN ('CTR', 'PTY')
+                        and regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') = '1'
                         -- and rulestatus = 'A'
-                        and bonusstatus = 'A'
+                        and regexp_replace(bonusstatus,'"','') = 'A'
                         and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                         """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                               )
         ##### [20220915 Brand Offers]##################################################
         ctr_brand_offercode = (hc.sql("""
-                                select distinct trim(bonuscode) as bonuscode , 'Y' as brand_flag
+                                select distinct trim(regexp_replace(bonuscode,'"','')) as bonuscode , 'Y' as brand_flag
                                 from epsilon_lms_unencrypted_raw.lms_bonus_reference
                                 where record_type = 2
-                                and banner IN ('CTR', 'PTY')
-                                and keycode = 'BRAND'
+                                and regexp_replace(banner,'"','') IN ('CTR', 'PTY')
+                                and regexp_replace(keycode,'"','') = 'BRAND'
                                 -- and rulestatus = 'A'
-                                and bonusstatus = 'A'
+                                and regexp_replace(bonusstatus,'"','')  = 'A'
                                 and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                                 and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                                 """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                                )
 
         ctr_bonus = (hc.sql("""select distinct 
-                                banner	,
-                                bonuscode	,
-                                bonusstatus	,
-                                description	,
-                                shortdesc	,
+                                regexp_replace(banner,'"','') as banner,
+                                regexp_replace(bonuscode,'"','') as bonuscode,
+                                regexp_replace(bonusstatus,'"','') as bonusstatus,
+                                regexp_replace(description,'"','') as description,
+                                regexp_replace(shortdesc,'"','') as shortdesc,
                                 from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                                 from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
                                 case when substring(bonusend, 1, 4) <> '2099'
                                     then add_months(from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")), 1)
                                     else from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) 
                                 end as new_bonusend,
-                                fixedpoints , --(BONUS_POINT_FIXED_VALUE_QTY)
-                                pointtype	,
-                                maxperperiod	,
-                                maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
-                                isbase	,
-                                ruledescription	,
+                                regexp_replace(fixedpoints,'"','') as fixedpoints, --(BONUS_POINT_FIXED_VALUE_QTY)
+                                regexp_replace(pointtype,'"','') as pointtype,
+                                regexp_replace(maxperperiod,'"','') as maxperperiod,
+                                regexp_replace(maxpervisit,'"','') as maxpervisit, --(BONUS_POINT_CAP_PER_TRAN_QTY)
+                                regexp_replace(isbase,'"','') as isbase,
+                                regexp_replace(ruledescription,'"','') as ruledescription,
                                 -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
                                 -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
                                 -- case when substring(ruleend, 1, 4) <> '2099'
                                 --     then add_months(from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")), 1)
                                 --     else from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) 
                                 -- end as new_ruleend,
-                                keycode	,
-                                operator,
-                                keyvalue,
-                                type,
-                                pointcap, -- (BONUS_POINT_LIFETIME_CAP_QTY)
-                                pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
-                                variablefactor	,
-                                calculationtype	,
-                                cast(regexp_replace(keycode, '[^0-9]', '') as bigint) as product_tier         
+                                regexp_replace(keycode,'"','') as keycode	,
+                                regexp_replace(operator,'"','') as operator,
+                                regexp_replace(keyvalue,'"','') as keyvalue,
+                                regexp_replace(type,'"','') as type,
+                                regexp_replace(pointcap,'"','') as pointcap, -- (BONUS_POINT_LIFETIME_CAP_QTY)
+                                regexp_replace(pointcapperiod,'"','') as pointcapperiod, -- (BONUS_MAX_PER_TRANS_AMT)
+                                regexp_replace(variablefactor,'"','') as variablefactor	,
+                                regexp_replace(calculationtype,'"','') as calculationtype	,
+                                cast(regexp_replace(regexp_replace(keycode,'"',''), '[^0-9]', '') as bigint) as product_tier,
+                                ROW_NUMBER() OVER (PARTITION BY 
+                                                        regexp_replace(bonuscode,'"',''), 
+                                                        regexp_replace(banner,'"',''), 
+                                                        regexp_replace(keycode,'"',''), 
+                                                        regexp_replace(keyvalue,'"','') ORDER BY batch_ts desc) as rownumber 
                         from epsilon_lms_unencrypted_raw.lms_bonus_reference
                         where record_type = 2
                         -- and banner = 'CTR'
-                        and banner IN ('CTR', 'PTY')
+                        and regexp_replace(banner,'"','') IN ('CTR', 'PTY')
                         -- and rulestatus = 'A'
-                        and bonusstatus = 'A'
+                        and regexp_replace(bonusstatus,'"','') = 'A'
                         and to_date(substr(bonusend, 1, 10)) >= CAST(date_sub(to_date(from_unixtime(unix_timestamp("{start_dt}", 'yyyy-MM-dd'))), 30) as date) -- to increase the date range for ecomm fulfillment  
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                         """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt)
                             )
+                     .filter(col('rownumber') == lit(1))
                      )
 
         w = Window.partitionBy('banner',
@@ -486,15 +492,15 @@ class BuildTransactionSku:
             """
             select distinct  
             'CTR_PTY' as banner_join,
-            bonuscode,
-            description	as other_description
+            regexp_replace(bonuscode,'"','') as bonuscode,
+            regexp_replace(description,'"','') as other_description
             from epsilon_lms_unencrypted_raw.lms_bonus_reference
             where record_type = 2
-            and banner IN ('CTR', 'PTY')
+            and regexp_replace(banner,'"','') IN ('CTR', 'PTY')
             -- and rulestatus = 'A'
-            and bonusstatus = 'A'
-            and trim(bonuscode) NOT LIKE 'B%'
-            and trim(bonuscode) NOT LIKE 'R%'
+            and regexp_replace(bonusstatus,'"','') = 'A'
+            and trim(regexp_replace(bonuscode,'"','')) NOT LIKE 'B%'
+            and trim(regexp_replace(bonuscode,'"','')) NOT LIKE 'R%'
             """
 
         ))
@@ -513,12 +519,18 @@ class BuildTransactionSku:
         find_rtn_ext_txns = (
             hc.sql(
                 """
-                select cardnumber, originating_transnumber, transnumber, 'I' as product_status, transdate
-                from epsilon_lms_encrypted_raw.lms_transaction_summary
-                where partition_batch_ts between {start_ts} and {end_ts}
-                and transactiontype in ('Return', 'Exchange')
-                and banner in ('CTR', 'PTY')
-                and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                select distinct cardnumber, originating_transnumber, transnumber, product_status, transdate
+                from (
+                    select cardnumber, originating_transnumber, transnumber, 'I' as product_status, transdate,
+                        ROW_NUMBER() OVER(PARTITION BY cardnumber, originating_transnumber, transnumber
+                                                ORDER BY transdate desc) as rn
+                    from epsilon_lms_encrypted_raw.lms_transaction_summary
+                    where partition_batch_ts between {start_ts} and {end_ts}
+                    and transactiontype in ('Return', 'Exchange')
+                    and banner in ('CTR', 'PTY')
+                    and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                ) as a
+                where a.rn = 1
                 """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
             )
         )

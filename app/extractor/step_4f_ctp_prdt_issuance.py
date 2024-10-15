@@ -488,49 +488,49 @@ class BuildTransactionSku:
     def lms_bonus_reference(self):
 
         gas = (hc.sql("""
-                 select distinct trim(bonuscode) as bonuscode ,
-                 trim(bonuscode) as bc,
-                         ruledescription	,
+                 select distinct trim(regexp_replace(bonuscode,'"','')) as bonuscode ,
+                 trim(regexp_replace(bonuscode,'"','')) as bc,
+                         regexp_replace(ruledescription,'"','') as ruledescription	,
                          -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
                          -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
-                         bonusstatus	,
-                         description	,
-                         shortdesc	,
+                         regexp_replace(bonusstatus,'"','')  as bonusstatus	,
+                         regexp_replace(description,'"','') as description,
+                         regexp_replace(shortdesc,'"','') as shortdesc,
                          from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                          from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
                          9999999 as keyvalue        
                  from epsilon_lms_unencrypted_raw.lms_bonus_reference
                  where record_type = 2
-                 and banner in ('CTP', 'HUS')
-                 and trim(keycode) in ('Product Level 1','Product Level 2')
-                 and trim(keyvalue) in ('1001','2001')
+                 and regexp_replace(banner,'"','') in ('CTP', 'HUS')
+                 and trim(regexp_replace(keycode,'"','')) in ('Product Level 1','Product Level 2')
+                 and trim(regexp_replace(keyvalue,'"','')) in ('1001','2001')
                  -- and rulestatus = 'A'
-                 and bonusstatus = 'A'
+                 and regexp_replace(bonusstatus,'"','') = 'A'
                  and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                  and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                  """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                )
 
         sku = (hc.sql("""
-                         select distinct trim(bonuscode) as bonuscode ,
-                         ruledescription	,
+                         select distinct trim(regexp_replace(bonuscode,'"','')) as bonuscode ,
+                          regexp_replace(ruledescription,'"','') as ruledescription	,
                          -- from_unixtime(unix_timestamp(rulestart,"yyyy-MM-ddHH:mm:ss")) as rulestart,
                          -- from_unixtime(unix_timestamp(ruleend,"yyyy-MM-ddHH:mm:ss")) as  ruleend,
-                         bonusstatus	,
-                         description	,
-                         shortdesc	,
+                         regexp_replace(bonusstatus,'"','')  as bonusstatus	,
+                         regexp_replace(description,'"','') as description,
+                         regexp_replace(shortdesc,'"','') as shortdesc,
                          from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                          from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
-                         keycode	,
-                         operator,
-                         cast(keyvalue as bigint) as keyvalue                         
+                         regexp_replace(keycode,'"','') as keycode	,
+                         regexp_replace(operator,'"','') as operator,
+                         cast(regexp_replace(keyvalue,'"','') as bigint) as keyvalue                         
                          from epsilon_lms_unencrypted_raw.lms_bonus_reference
                          where record_type = 2
-                         and banner in ('CTP', 'HUS')
-                         and trim(keycode) = 'Line Item Sku'
+                         and regexp_replace(banner,'"','') in ('CTP', 'HUS')
+                         and trim(regexp_replace(keycode,'"','')) = 'Line Item Sku'
                          -- and rulestatus = 'A'
-                         and bonusstatus = 'A'
-                         and cast(keyvalue as bigint) is not null 
+                         and regexp_replace(bonusstatus,'"','') = 'A'
+                         and cast(regexp_replace(keyvalue,'"','') as bigint) is not null 
                          and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                          and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                          """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
@@ -579,14 +579,20 @@ class BuildTransactionSku:
         find_rtn_ext_txns = (
             hc.sql(
                 """
-                select cardnumber, originating_transnumber, transnumber, 'I' as product_status,
-                from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
-                                             'yyyy-MM-ddHH:mm:ss')) as transdate
-                from epsilon_lms_encrypted_raw.lms_transaction_summary
-                where partition_batch_ts between {start_ts} and {end_ts}
-                and transactiontype in ('Return', 'Exchange')
-                and banner in ('CTP', 'HUS')
-                and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                select distinct cardnumber, originating_transnumber, transnumber, product_status, transdate
+                from (
+                    select cardnumber, originating_transnumber, transnumber, 'I' as product_status, 
+                        from_unixtime(unix_timestamp(substr(regexp_replace(transdate, ' ',''), 1, 18),
+                                'yyyy-MM-ddHH:mm:ss')) as transdate,
+                        ROW_NUMBER() OVER(PARTITION BY cardnumber, originating_transnumber, transnumber
+                                                ORDER BY transdate desc) as rn
+                    from epsilon_lms_encrypted_raw.lms_transaction_summary
+                    where partition_batch_ts between {start_ts} and {end_ts}
+                    and transactiontype in ('Return', 'Exchange')
+                    and banner in ('CTP', 'HUS')
+                    and (epcl_profileid is not null and trim(epcl_profileid) <> '')
+                ) as a
+                where a.rn = 1
                 """.format(start_ts=last_batch_ts, end_ts=new_batch_ts)
             )
         )
