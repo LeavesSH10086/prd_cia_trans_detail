@@ -3,7 +3,7 @@
 -- beeline -f /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/services/step_1f_ctp_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20231205000000 --hivevar NEW_BATCH_TS=20231212000000 --hivevar ENV=qat
 ----------------------------------------------------------------------------------
 
-drop table ${BW}.${ENV}_ctp_pos_detail;
+drop table if exists ${BW}.${ENV}_ctp_pos_detail;
 
 create table ${BW}.${ENV}_ctp_pos_detail
 as

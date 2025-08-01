@@ -5,73 +5,105 @@
 drop table ${BW}.${ENV}_d_tmp_fglf_pos_detail;
 
 create table ${BW}.${ENV}_d_tmp_fglf_pos_detail as
-select
-       regexp_replace(trim(b.barcode), '^0+','') as barcode,
-       cast(trim(b.itemid) as bigint) as item_id,
-       cast(trim(b.store) as int) as store_num,
-       collect_set(b.transactionid) as pos_transaction_id,
-       b.terminalid as register_num,
-       to_date(b.transdate) as transaction_date,
-       from_unixtime(b.transtime, 'HHmmss') as transtime,
-       case when b.store = 3396 then 'Y' else 'N' end as ecomm_flag,
-       collect_set(cast(Null as string)) as ecomm_order_id,
-       cast(Null as string) as order_cancel_ind,
-       sum(-1 * b.qty) as quantity,
-       sum(b.price * (-1 * b.qty)) / sum(-1 * b.qty) as price,
-       sum(b.netamount * -1) as sales,
-       sum(b.netamount * -1) / sum(-1 * b.qty) as transaction_unit_price_amt,
-       sum(b.costamount * b.qty) / sum(b.qty) as cost,
-       coalesce(trim(a.information), b.transactionid) as lms_transaction_id,
-       concat(substr(b.transdate, 1, 4), substr(b.transdate, 6, 2)) as p_trans_monthid
-    from (select
-        distinct
-        information,
-        transactionid ,
-        store,
-        transdate,
-        transtime,
-        terminal,
-        channel
-      from fgl_dynamics_encrypted_raw.retailtransactioninfocodetrans
-        where partition_batch_ts >= ${BATCH_START_TS}
-        -- and type = 2
+
+with main as (
+            select * from (
+                    select *,
+                            row_number() over
+                                            (
+                                                partition by
+                                                linenum, barcode, itemid, round(price, 2), transdate, transtime, store, variantid, businessdate, channel, inventlocationid
+                                                order by
+                                                cast(netamount as double) asc
+                                            ) as dedup
+                    from fgl_dynamics_encrypted_raw.retailtransactionsalestrans
+                    where
+                    partition_batch_ts >= GREATEST(${BATCH_START_TS}, 20250522123502)
+                    and terminalid not in (
+                        '3396-203', '3396-230', '3396-231', '3396-232', '3396-233', '3396-234', '3396-235', '3396-236', '3396-237', '3396-238', '3396-239',
+                        '3395-203', '3395-230', '3395-231', '3395-232', '3395-233', '3395-234', '3395-235', '3395-236', '3395-237', '3395-238', '3395-239'
+                        )
+                    ) c
+            where ((c.dedup = 1) or (c.dedup  is null))
+),
+
+ecomm as (
+          select distinct
+                 transactionid,
+                 fglecommordernumber,
+                 store,
+                 transdate,
+                 transtime,
+                 terminal,
+                 channel
+          from fgl_dynamics_encrypted_raw.retailtransactiontable
+          where partition_batch_ts >= ${BATCH_START_TS}
+          and lower(dataareaid) = 'fgls'
+),
+
+info as (
+        select distinct
+               information,
+               transactionid,
+               store,
+               transdate,
+               transtime,
+               terminal,
+               channel
+        from fgl_dynamics_encrypted_raw.retailtransactioninfocodetrans
+        where partition_batch_ts >= ${BATCH_START_TS} and partition_batch_ts <> 20250522052058
         and lower(infocodeid) = 'ly' and lower(dataareaid) = 'fgls'
+)
 
-        --- added this line as solution to fix duplicate issue from 'retailtransactioninfocodetrans' table
-        -- and substring(retailtransactioninfocodetrans.businessdate, 1, 10) == substring(transdate,1,10)
-        )  a
-    right  join
-     (select
-        *,
-        row_number() over
-            (
-            partition by
-                linenum, barcode, itemid, round(price, 2), transdate, transtime, store,  variantid, businessdate, channel, inventlocationid
-            order by
-                cast(netamount as double) asc
-            ) as dedup
-        from fgl_dynamics_encrypted_raw.retailtransactionsalestrans
-        where partition_batch_ts >= ${BATCH_START_TS}
+select
+       regexp_replace(trim(main.barcode), '^0+','') as barcode,
+       cast(trim(main.itemid) as bigint) as item_id,
+       cast(trim(main.store) as int) as store_num,
+       collect_set(main.transactionid) as pos_transaction_id,
+       main.terminalid as register_num,
+       to_date(main.transdate) as transaction_date,
+       from_unixtime(main.transtime, 'HHmmss') as transtime,
+       case when main.store in (3396, 3395) then 'Y' else 'N' end as ecomm_flag,
+       ecomm.fglecommordernumber as ecomm_order_id,
+       cast(Null as string) as order_cancel_ind,
+       sum(-1 * main.qty) as quantity,
+       sum(main.price * (-1 * main.qty)) / sum(-1 * main.qty) as price,
+       sum(main.netamount * -1) as sales,
+       sum(main.netamount * -1) / sum(-1 * main.qty) as transaction_unit_price_amt,
+       sum(main.costamount * main.qty) / sum(main.qty) as cost,
+       coalesce(trim(info.information), main.transactionid) as lms_transaction_id,
+       concat(substr(main.transdate, 1, 4),
+       substr(main.transdate, 6, 2)) as p_trans_monthid
+from main
+left join ecomm
 
-         )b
-    on a.transactionid = b.transactionid
-    and a.store = b.store
-    and a.transdate = b.transdate
-    and a.transtime = b.transtime
-    and a.terminal = b.terminalid
-    and a.channel = b.channel
+on main.transactionid = ecomm.transactionid
+and main.store = ecomm.store
+and main.transdate = ecomm.transdate
+and main.transtime = ecomm.transtime
+and main.terminalid = ecomm.terminal
+and main.channel = ecomm.channel
 
--- removed these lines : b.rn=1 doesn't allow the second scanned item to show up in the join table.
-where ((b.dedup = 1) or (b.dedup  is null))
+left join info
 
-group by b.transactionid,
-       b.barcode,
-       b.itemid,
-       b.transdate,
-       from_unixtime(b.transtime, 'HHmmss'),
-       b.terminalid,
-       a.information,
-       b.store;
+on main.transactionid = info.transactionid
+and main.store = info.store
+and main.transdate = info.transdate
+and main.transtime = info.transtime
+and main.terminalid = info.terminal
+and main.channel = info.channel
+
+group by main.transactionid,
+       main.barcode,
+       main.itemid,
+       main.transdate,
+       from_unixtime(main.transtime, 'HHmmss'),
+       main.terminalid,
+       info.information,
+       main.store,
+       ecomm.fglecommordernumber
+;
+
 
 ---------------------- Prepare for Exchange flag --------------
 

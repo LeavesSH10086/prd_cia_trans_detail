@@ -64,7 +64,7 @@ class CiaTransDetailConfig(object):
     # # Step_4bc
     # BASE_ECTM_ITEM_CHANGE_FCT = 'bw_customer_analytics_preprod.base_ctc_loyalty_ectm_transaction_item_change_fct'
 
-    STORE_LOOKUP = 'bw_customer_analytics2.prd_store_lookup'
+    STORE_LOOKUP = 'bw_customer_analytics_preprod.prd_store_lookup'
     PHL_CTFS_STORE_MAP = 'bw_customer_analytics2.prd_phl_ctfs_store_mapping'
 
     # Step_1a_ctr_pos_setup

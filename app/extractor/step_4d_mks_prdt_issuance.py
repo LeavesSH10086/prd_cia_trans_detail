@@ -23,12 +23,12 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -392,12 +392,16 @@ class BuildTransactionSku:
                 .filter(col('product_tier') == col('max_tier'))
                 )
         ##### [20220915 Brand Offers]##################################################
+        w = Window.partitionBy("bonuscode", "keycode", "brand_name_c").orderBy("keyvalue")
         mrk_brand = (bonus.join(mrk_brand_offercode, 'bonuscode', 'inner')
                      .withColumn('product_level', lit('BRAND'))
                      .withColumn('brand_name_c',
                                  upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", ""))
                                  )
                      .withColumn('b', lit('MRK'))
+                     .withColumn("brand_dedup", row_number().over(w))
+                     .filter(col("brand_dedup") == lit(1))
+                     .drop("brand_dedup")
                      )
 
         marks_product = (self.marks_product_dim

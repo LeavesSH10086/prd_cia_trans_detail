@@ -1,5 +1,5 @@
 """
-spark-submit --master yarn /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py O 20231205000000 50 350 qat
+spark-submit --master yarn /home/ye.lu/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py O 20231205000000 50 350 qat
 """
 
 import sys
@@ -16,12 +16,12 @@ import time
 
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -758,7 +758,7 @@ class BuildTransactionSku:
 
 
         point_dtl = (hc.sql("""select cardnumber,
-                                        originating_transnumber, 
+                                        originating_transnumber1 as originating_transnumber,  
                                         bonuscode,
                                         sum(earnedonvalue) as earned_on_value,
                                         sum(loyaltycurrency_earned) as loyalty_currency,
@@ -769,7 +769,7 @@ class BuildTransactionSku:
                                     from (
                                      select 
                                      *,
-                                     first_value(transactiontype0)  over (partition by originating_transnumber order by pointdate desc)  as transactiontype1
+                                     first_value(transactiontype0)  over (partition by originating_transnumber1 order by pointdate desc)  as transactiontype1
                                      from 
                                      (
                                         select * , 
@@ -795,6 +795,10 @@ class BuildTransactionSku:
                                                 when transactiontype like '%Redeem%' and array_contains(c1, 'Return') then 'Return'
                                                 when transactiontype like '%Redeem%' and array_contains(c1, 'Reversal') then 'Reversal'
                                             else transactiontype end as new_transactiontype,
+                                            case when transnumber like '%_RT' then regexp_replace(transnumber, '_RT', '') 
+                                            else transnumber end as transnumber1,
+                                            case when originating_transnumber like '%_RT' then regexp_replace(originating_transnumber, '_RT', '') 
+                                            else originating_transnumber end as originating_transnumber1,
                                             *
 
                                             from(
@@ -816,7 +820,7 @@ class BuildTransactionSku:
                                         ) as d
 
                                     group by  cardnumber,
-                                        originating_transnumber, 
+                                        originating_transnumber1, 
                                         bonuscode
                         """
                             # .format(start_ts=20181001000000, end_ts=20181010000000,

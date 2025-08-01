@@ -15,12 +15,12 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -76,7 +76,8 @@ class BuildTransactionSku:
                 self.css_start_ts = '20220325000000'
                 self.css_start_dt = '2022-03-25'
                 # End date
-                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
+                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
+                # self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
                 self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")  # End date YYYY-DD-MM
                 print('Auditworks date range: ' + self.last_batch_dt + '-- ' + self.adtwks_end_dt)
                 print('CSS date range: ' + self.css_start_dt + '-- ' + self.new_batch_dt)
@@ -85,7 +86,8 @@ class BuildTransactionSku:
                 print('CSS Only')
                 print('CSS date range:')
 
-                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
+                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
+                # self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
                 self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")  # End date YYYY-DD-MM
 
                 print('CSS date range: ' + self.last_batch_dt + '-- ' + self.new_batch_dt)
@@ -437,6 +439,7 @@ class BuildTransactionSku:
                 .filter(col('product_tier') == col('max_tier'))
                 )
         ##### [20220915 Brand Offers]##################################################
+        w = Window.partitionBy("bonuscode", "keycode", "brand_name_c").orderBy("keyvalue")
         fgl_brand = (bonus.join(spc_brand_offercode, 'bonuscode', 'inner')
                      .withColumn('product_level', lit('BRAND'))
                      .withColumn('brand_name_c',
@@ -445,6 +448,9 @@ class BuildTransactionSku:
                                 .otherwise(upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")))
                                  )
                      .withColumn('b', lit('FGL'))
+                     .withColumn("brand_dedup", row_number().over(w))
+                     .filter(col("brand_dedup") == lit(1))
+                     .drop("brand_dedup")
                      )
 
         fgl_product = (self.fgl_product_dim.filter(col('prd_upc') != lit(''))
@@ -841,7 +847,7 @@ class BuildTransactionSku:
         Schedule (should add as dependence for CIA pipeline):
         http://p9cpwpds6e1.corp.ad.ctc:8089/tree?dag_id=prd_fgl_ecomm_order_mapping
         Refresh table:
-        $ spark-submit --master yarn /home/yanwy.weiran/projects/prd_fgl_ecomm_order_mapping/pipeline.py --espdate 20201012 --job-conf conf/conf.json
+        $ spark-submit --master yarn /home/ye.lu/projects/prd_fgl_ecomm_order_mapping/pipeline.py --espdate 20201012 --job-conf conf/conf.json
 
         :param end_dt:
         :return:

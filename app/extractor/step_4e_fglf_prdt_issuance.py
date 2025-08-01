@@ -18,12 +18,12 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -386,23 +386,63 @@ class BuildTransactionSku:
 
         # updated the store query to manually add 831 store with banner_cd HOC
         store = (hc.sql("""
-                select distinct store_num, store_name, state_province as store_province, city as store_city,
-                    store_status, postal_code as store_postal_code, FSA as store_fsa, banner_cd as banner,
-                    ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
-                    as rownumber
-                from {tbl}
-                where sbu_cd in ('FGL')
-                and banner_cd not in ('SPC', 'ATM', 'MRK', 'PHL') 
-                UNION ALL
-                select distinct 
-                store_num, store_name, state_province as store_province, city as store_city,
-                store_status, postal_code as store_postal_code, FSA as store_fsa, 'HOC' as banner,
-                ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
-                as rownumber
-                from {tbl}
-                where sbu_cd in ('FGL')
-                and banner_cd not in ('SPC', 'ATM', 'MRK', 'PHL') 
-                and store_num = '831'
+                            select distinct store_num, 
+                                                       store_name, 
+                                                       state_province as store_province, 
+                                                       city as store_city,
+                                                       store_status, 
+                                                       postal_code as store_postal_code, 
+                                                       FSA as store_fsa, 
+                                                       banner_cd as banner,
+                                                       ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status) as rownumber
+                            from  {tbl}
+                            where sbu_cd in ('FGL')
+                            and banner_cd not in ('SPC', 'ATM', 'FGL', 'FLRSE', 'HX', 'SM', 'NS') 
+                            and store_num not in ('604', '691', '788', '838','3117', '3157', '3158', '3159', '3605')
+                            UNION ALL
+                            select distinct store_num, 
+                                   store_name, 
+                                   state_province as store_province, 
+                                   city as store_city,
+                                   store_status, 
+                                   postal_code as store_postal_code, 
+                                   FSA as store_fsa, 
+                                   banner_cd as banner,
+                                   ROW_NUMBER() OVER (PARTITION BY store_num ORDER BY store_num, banner_cd DESC) as rownumber
+                            from {tbl}
+                            where sbu_cd in ('FGL')
+                            and banner_cd not in ('SPC', 'ATM', 'FGL', 'FLRSE', 'HX', 'SM', 'NS') 
+                            and store_num in ('604', '691', '788', '838','3117', '3157', '3158', '3159', '3605')
+                            UNION ALL
+                                select 5501 as store_num,
+                                       null as store_name, 
+                                       null as store_province, 
+                                       null as store_city,
+                                       null as store_status, 
+                                       null as store_postal_code, 
+                                       null as store_fsa,
+                                       'BM' as banner,
+                                       1 as rownumber
+                            UNION ALL
+                                select 998 as store_num,
+                                       null as store_name, 
+                                       null as store_province, 
+                                       null as store_city,
+                                       null as store_status, 
+                                       null as store_postal_code, 
+                                       null as store_fsa,
+                                       'SEF' as banner,
+                                       1 as rownumber
+                            UNION ALL
+                                    select 3394 as store_num,
+                                           null as store_name, 
+                                           null as store_province, 
+                                           null as store_city,
+                                           null as  store_status, 
+                                           null as store_postal_code, 
+                                           null as store_fsa, 
+                                           'SEF' as banner,
+                                            1 as rownumber
                 """
                         .format(tbl=constants.STORE_LOOKUP))
                  .filter(col('rownumber') == lit(1)))
