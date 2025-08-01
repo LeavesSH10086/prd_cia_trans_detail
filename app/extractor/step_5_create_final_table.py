@@ -21,12 +21,22 @@ import time
 import subprocess
 
 # import modules.constants as constants
+<<<<<<< HEAD
 sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
 sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
 sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
 sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+=======
+HOME = os.environ['HOME']
+sys.path.append(f"{HOME}/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.append(f"{HOME}/airflow/dags/prd_cia_trans_detail/")
+from app.configuration.config import CiaTransDetailConfig
+from app.transformer import utils
+sys.path.remove(f"{HOME}/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.remove(f"{HOME}/airflow/dags/prd_cia_trans_detail/")
+>>>>>>> a1488785a6b3a2a1d815e4a45940a43ad7f0ce3b
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -107,7 +117,7 @@ if __name__ == '__main__':
     print(tblname)
     print(suffix)
 
-    hc.sql("""drop table bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
+    hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
 
     (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}
                     (
@@ -166,7 +176,9 @@ if __name__ == '__main__':
                       gift_card_purchase_flag string,
                       gift_card_purchase_details array<map<string,string>>,
                       coupon_flag string,
-                      coupon_details array<map<string,string>>)
+                      coupon_details array<map<string,string>>,
+                      earn_points_flag string,
+                      loyalty_flag string)
                     PARTITIONED BY (
                       p_banner string,
                       p_trans_monthid string,

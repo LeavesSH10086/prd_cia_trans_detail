@@ -164,6 +164,9 @@ class CiaTransDetailConfig(object):
     CTP_POS_STG_HASH = {'prd': 'bw_customer_analytics2.prd_ctp_pos_detail_ctfs_hash_tokens',
                         'qat': 'bw_customer_analytics2.qat_ctp_pos_detail_ctfs_hash_tokens'}
 
+    # step 4 precursor
+    NOT_EARN_LMS_TXN = 'bw_customer_analytics2.not_earn_lms_txn'
+
     # Step_4a
     TRANSACTION_DETAIL = {'prd': 'bw_customer_analytics_preprod.prd_cia_transaction_detail',
                           'qat': 'bw_customer_analytics_preprod.qat_cia_transaction_detail'}

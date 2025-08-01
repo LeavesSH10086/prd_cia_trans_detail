@@ -20,12 +20,22 @@ import time
 import subprocess
 
 # import modules.constants as constants
+<<<<<<< HEAD
 sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
 sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
 sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
 sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+=======
+HOME = os.environ['HOME']
+sys.path.append(f"{HOME}/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.append(f"{HOME}/airflow/dags/prd_cia_trans_detail/")
+from app.configuration.config import CiaTransDetailConfig
+from app.transformer import utils
+sys.path.remove(f"{HOME}/projects/qat_lctp/prd_cia_trans_detail/")
+sys.path.remove(f"{HOME}/airflow/dags/prd_cia_trans_detail/")
+>>>>>>> a1488785a6b3a2a1d815e4a45940a43ad7f0ce3b
 ### For QAT
 # sys.path.append("/home/ye.lu/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -216,7 +226,9 @@ class BuildTransactionSku:
                          col('coupon_details'),
                          col('p_banner').cast(StringType()),
                          col('p_trans_monthid').cast(StringType()),
-                         col('p_trans_dateid').cast(StringType())
+                         col('p_trans_dateid').cast(StringType()),
+                         col('earn_points_flag').cast(StringType()),
+                         col('loyalty_flag').cast(StringType())
                          ]
 
         print('last_batch_dt:', self.last_batch_dt)
@@ -484,6 +496,17 @@ class BuildTransactionSku:
              """))
 
         return ctp_pos_detail
+
+    def get_not_earn_lms_txn(self):
+
+        not_earn_lms_txn = (hc.sql("""
+            select * 
+            from {tbl}
+            where txn_banner IN ('CTP', 'HUS')
+        """.format(tbl=constants.NOT_EARN_LMS_TXN)
+        )
+        )
+        return not_earn_lms_txn
 
     def lms_bonus_reference(self):
 
@@ -832,7 +855,13 @@ class BuildTransactionSku:
                                  )
                      .withColumn('transaction_date', min('transaction_date1').over(w))
                      .withColumn("transactiontype", col('transactiontype_array')[0])
-                     )  # this is at transaction X bonus code level
+                     .filter(~(
+                            (col("loyalty_currency") == 0) &
+                            (col("loyalty_currency_redeemed") == 0) &
+                            ~array_contains(col('transactiontype_array'), 'Exchange')
+                            )
+                            )
+                     ) # this is at transaction X bonus code level
 
         # point_dtl.filter(col('originating_transnumber') == lit('CTP011760608201808021239362279115813')).show()
 
@@ -921,8 +950,10 @@ class BuildTransactionSku:
                                             lit('earnedonvalue'), col('earnedonvalue'),
                                             lit('description'),
                                             col('description')))  # this creates an array of map type
+                     .withColumn('tmp_earn_points_flag', lit('Y'))
+                     .withColumn('tmp_loyalty_flag', lit('Y'))
                      .select('originating_transnumber', 'cardnumber', 'product_number', 'transaction_date',
-                             'transactiontype', 'other_bonuscode_detail_exploded')
+                             'transactiontype', 'other_bonuscode_detail_exploded','tmp_earn_points_flag','tmp_loyalty_flag')
                      )
 
         # lms.unpersist()
@@ -1015,8 +1046,8 @@ class BuildTransactionSku:
                                 )
         # ctp_product_issuance.filter(col('lms_transaction_id1') == lit('CTP016750501201711041849410994711605')).show(10, False)
 
-        col_other = ctp.columns + ['cardnumber', 'other_bonuscode_detail_updated', 'transactiontype']
-        col_other1 = ctp.columns + ['cardnumber', 'transactiontype']
+        col_other = ctp.columns + ['cardnumber', 'other_bonuscode_detail_updated', 'transactiontype','earn_points_flag','loyalty_flag']
+        col_other1 = ctp.columns + ['cardnumber', 'transactiontype','earn_points_flag','loyalty_flag']
 
         ctp_other_issuance = (ctp.join(lms_other,
                                        [ctp['lms_transaction_id'] == lms_other['originating_transnumber'],
@@ -1044,6 +1075,14 @@ class BuildTransactionSku:
                                                      lms_other['other_bonuscode_detail_exploded'].getItem('description')
                                                      )
                                           )
+                              .withColumn('earn_points_flag',
+                                          when(lms_other['tmp_earn_points_flag'] == lit('Y'),
+                                               lms_other['tmp_earn_points_flag'])
+                                          .otherwise(lit('N')))
+                              .withColumn('loyalty_flag',
+                                          when(lms_other['tmp_loyalty_flag'] == lit('Y'),
+                                               lms_other['tmp_loyalty_flag'])
+                                          .otherwise(lit('N')))
                               .select(col_other)
                               .groupBy(col_other1)
                               .agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
@@ -1059,6 +1098,8 @@ class BuildTransactionSku:
         lms_account_dim = self.get_lms_account_dim()
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
+
+        not_earn_lms_txn = self.get_not_earn_lms_txn()
 
         ctp_issuance = (ctp_other_issuance
                         .join(ctp_product_issuance,
@@ -1083,12 +1124,47 @@ class BuildTransactionSku:
                         .withColumn("gift_card_redeem_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
                         .withColumn('gift_card_purchase_flag', lit(None).cast(StringType()))
                         .withColumn("gift_card_purchase_details", lit(None).cast(ArrayType(MapType(StringType(), StringType()))))
+                        .withColumn('earn_points_flag', ctp_other_issuance['earn_points_flag'])
+                        .withColumn('loyalty_flag', ctp_other_issuance['loyalty_flag'])
                         .join(lms_account_dim,
                               [col('loyalty_card_num') == lms_account_dim['cardnumber']],
                               'left')
                         .select(*self.col_list
                                 )
                         )
+
+        # adding info for loyalty txn that dont earn to ctr_other_issuance -- change Jan 2025
+
+        # seperating the df based on current loyalty flag
+        ctp_issuance_loyalty = ctp_issuance.filter(col('loyalty_flag') == lit('Y'))
+        ctp_issuance_non_loyalty = ctp_issuance.filter(col('loyalty_flag') == lit('N'))
+
+        # retrieve loyalty info for not_earn_lms_txn in main df
+        ctp_issuance_non_loyalty = (ctp_issuance_non_loyalty.join(broadcast(not_earn_lms_txn),
+                                                                  ctp_issuance_non_loyalty['lms_transaction_id'] ==
+                                                                  not_earn_lms_txn['lms_id'], 'left')
+                                    .withColumn('loyalty_flag',
+                                                when((not_earn_lms_txn['lms_id'].isNotNull()), lit('Y'))
+                                                .otherwise(ctp_issuance_non_loyalty[
+                                                               'loyalty_flag']))  ##updating the loyalty flag if needed
+                                    .withColumn('loyalty_card_num',
+                                                coalesce(ctp_issuance_non_loyalty['loyalty_card_num'],
+                                                         not_earn_lms_txn['cardnumber']))
+                                    .withColumn('epcl_profileid', coalesce(ctp_issuance_non_loyalty['epcl_profileid'],
+                                                                           not_earn_lms_txn['epcl_profile_id']))
+                                    .withColumn('enrollment_status',
+                                                coalesce(ctp_issuance_non_loyalty['enrollment_status'],
+                                                         not_earn_lms_txn['epcl_enrollment_status']))
+                                    .withColumn('epcl_cardstatus', coalesce(ctp_issuance_non_loyalty['epcl_cardstatus'],
+                                                                            not_earn_lms_txn['epcl_card_status']))
+                                    .withColumn('suspendedflag', coalesce(ctp_issuance_non_loyalty['suspendedflag'],
+                                                                          not_earn_lms_txn['suspended_flag']))
+                                    .withColumn('transactiontype', coalesce(ctp_issuance_non_loyalty['transactiontype'],
+                                                                            not_earn_lms_txn['transaction_type']))
+                                    .select(*self.col_list)
+                                    )
+
+        ctp_issuance = ctp_issuance_loyalty.union(ctp_issuance_non_loyalty)
 
         # ctp_issuance.filter(col('lms_transaction_id') == lit('CTP011560501201812271831058967010415')).show(10, False)
 
@@ -1188,6 +1264,14 @@ if __name__ == '__main__':
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
      .parquet(tbl_path))
+
+    # (ctp_product_issuance
+    #  .write
+    #  .saveAsTable('bw_customer_analytics2.rv_test_product_issuance_ctp_broadcast',
+    #               format='orc',
+    #               mode='overwrite',
+    #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/rv_test_product_issuance_ctp_broadcast')
+    #  )
 
     sc.stop()
     print("--- %s seconds after sc.stop()---" % (time.time() - start_time))

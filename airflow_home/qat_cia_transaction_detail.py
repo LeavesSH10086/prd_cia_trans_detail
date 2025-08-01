@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.bash_operator import BashOperator
 from airflow.operators.python_operator import PythonOperator
-from airflow.operators.sensors import ExternalTaskSensor
+# from airflow.operators.sensors import ExternalTaskSensor
 from airflow.operators.email_operator import EmailOperator
 
 os.environ["HADOOP_CONF_DIR"]="/etc/hadoop/conf/"
@@ -14,7 +14,9 @@ NEW_BATCH_DT = str(datetime.now().strftime("%Y-%m-%d")) # End date for css new t
 NEW_BATCH_TS_1 = str((datetime.now() + timedelta(1)).strftime("%Y%m%d000000"))
 
 USER = str.lower(os.environ['USER'])
+print('User:', USER)
 HOME = os.environ['HOME']
+print('Home:', HOME)
 LOAD_TYPE = 'O'  # 'I' or 'D' for  initial or delta backfill
 
 # _DELTA_DAYS = 82
@@ -44,6 +46,7 @@ if ENV == 'prd':
     STEP3E_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql".format(HOME=HOME)
     STEP3F_PATH = "{HOME}/projects/prd_cia_trans_detail/app/services/step_3f_ctp_pos_stg.hql".format(HOME=HOME)
 
+    STEP4_PREP_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step4_precursor.py".format(HOME=HOME)
     STEP4A_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py".format(HOME=HOME)
     STEP4BC_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py".format(HOME=HOME)
     STEP4D_PATH = "{HOME}/projects/prd_cia_trans_detail/app/extractor/step_4d_mks_prdt_issuance.py".format(HOME=HOME)
@@ -80,7 +83,7 @@ elif ENV == 'qat':
     STEP3E_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql".format(
         HOME=HOME)
     STEP3F_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/services/step_3f_ctp_pos_stg.hql".format(HOME=HOME)
-
+    STEP4_PREP_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step4_precursor.py".format(HOME=HOME)
     STEP4A_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py".format(
         HOME=HOME)
     STEP4BC_PATH = "{HOME}/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py".format(
@@ -188,15 +191,10 @@ dag = DAG('{ENV}_cia_transaction_detail'.format(ENV=ENV),
 STEP2A_PARAM = '{LAST_BATCH_TS} False 35 250 {ENV}'.format(LAST_BATCH_TS=LAST_BATCH_TS, ENV=ENV)
 STEP4_PARAM = "{LOAD_TYPE} {LAST_BATCH_TS} 50 350 {ENV}".format(LOAD_TYPE=LOAD_TYPE, LAST_BATCH_TS=LAST_BATCH_TS,
                                                                 ENV=ENV)
+STEP4_PREP_PARAM = "{LAST_BATCH_TS} {ENV}".format(LAST_BATCH_TS=LAST_BATCH_TS,
+                                                                ENV=ENV)
 
 ####################################################################################################################################
-
-sensor1 = ExternalTaskSensor(
-    task_id='wait_for_the_cia_transaction_summary_to_be_completed',
-    external_dag_id='prd_cia_transaction_summary',
-    external_task_id='step6_output_target',
-    dag=dag)
-
 
 step0_prep = BashOperator(task_id='step0_prep',
                           bash_command="""kdestroy ; kinit -kt /home/{USER}/{USER}.keytab {USER}@CORP.AD.CTC""".format(
@@ -209,9 +207,9 @@ step_1a_exec = BashOperator(
     bash_command="""
         if [ -f {STEP1A_PATH} ]
         then 
-            source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+            source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
             conda deactivate ;
-            kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+            kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
             export SPARK_MAJOR_VERSION=2;
             export HADOOP_CONF_DIR=/etc/hadoop/conf;
             set -e
@@ -230,9 +228,9 @@ step_1b_exec = BashOperator(
     bash_command="""
         if [ -f {STEP1B_PATH} ]
         then 
-            source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+            source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
             conda deactivate ;
-            kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+            kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
             export SPARK_MAJOR_VERSION=2;
             export HADOOP_CONF_DIR=/etc/hadoop/conf;
             set -e
@@ -250,9 +248,9 @@ step_1c_exec = BashOperator(
     bash_command="""
         if [ -f {STEP1C_PATH} ]
         then 
-            source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+            source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
             conda deactivate ;
-            kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+            kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
             export SPARK_MAJOR_VERSION=2;
             export HADOOP_CONF_DIR=/etc/hadoop/conf;
             set -e
@@ -271,9 +269,9 @@ step_1d_exec = BashOperator(
     bash_command="""
     if [ -f {STEP1D_PATH} ]
     then
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         set -e
@@ -291,9 +289,9 @@ step_1e_exec = BashOperator(
     bash_command="""
     if [ -f {STEP1E_PATH} ]
     then 
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         set -e
@@ -311,9 +309,9 @@ step_1f_exec = BashOperator(
     bash_command="""
     if [ -f {STEP1F_PATH} ]
     then 
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         set -e
@@ -332,9 +330,9 @@ step_1f_exec = BashOperator(
 step_2a_exec = BashOperator(
     task_id='step_2a_ctfs_summary',
     bash_command="""
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         which python; which hadoop; hadoop version; which pyspark;
@@ -348,9 +346,9 @@ step_2b_exec = BashOperator(
     bash_command="""
     if [ -f {STEP2B_PTH} ]
     then 
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         set -e
@@ -411,9 +409,9 @@ step_3a_exec = BashOperator(
     bash_command="""
         if [ -f {STEP3A_PATH} ]
         then 
-            source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+            source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
             conda deactivate ;
-            kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+            kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
             export SPARK_MAJOR_VERSION=2;
             export HADOOP_CONF_DIR=/etc/hadoop/conf;
             set -e
@@ -432,9 +430,9 @@ step_3b_exec = BashOperator(
     bash_command="""
         if [ -f {STEP3B_PATH} ]
         then 
-            source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+            source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
             conda deactivate ;
-            kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+            kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
             export SPARK_MAJOR_VERSION=2;
             export HADOOP_CONF_DIR=/etc/hadoop/conf;
             set -e
@@ -452,9 +450,9 @@ step_3c_exec = BashOperator(
     bash_command="""
         if [ -f {STEP3C_PATH} ]
         then 
-            source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+            source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
             conda deactivate ;
-            kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+            kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
             export SPARK_MAJOR_VERSION=2;
             export HADOOP_CONF_DIR=/etc/hadoop/conf;
             set -e
@@ -473,9 +471,9 @@ step_3d_exec = BashOperator(
     bash_command="""
     if [ -f {STEP3D_PATH} ]
     then
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         set -e
@@ -493,9 +491,9 @@ step_3e_exec = BashOperator(
     bash_command="""
     if [ -f {STEP3E_PATH} ]
     then 
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         set -e
@@ -513,9 +511,9 @@ step_3f_exec = BashOperator(
     bash_command="""
     if [ -f {STEP3F_PATH} ]
     then 
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         set -e
@@ -529,13 +527,27 @@ step_3f_exec = BashOperator(
     dag=dag)
 
 ########################################################################################################################
+step_4_prep_exec = BashOperator(
+    task_id='step_4_precursor',
+    bash_command="""
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
+        conda deactivate ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
+        export SPARK_MAJOR_VERSION=2;
+        export HADOOP_CONF_DIR=/etc/hadoop/conf;
+        which python; which hadoop; hadoop version; which pyspark;
+        set -e 
+        spark-submit --master yarn {STEP4_PREP_PATH} {STEP4_PREP_PARAM} 
+    """.format(STEP4_PREP_PATH=STEP4_PREP_PATH, STEP4_PREP_PARAM=STEP4_PREP_PARAM),
+    dag=dag)
+########################################################################################################################
 
 step_4a_exec = BashOperator(
     task_id='step_4a_ctr_prdt_issuance',
     bash_command="""
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         which python; which hadoop; hadoop version; which pyspark;
@@ -547,9 +559,9 @@ step_4a_exec = BashOperator(
 step_4bc_exec = BashOperator(
     task_id='step_4bc_fgl_prdt_issuance',
     bash_command="""
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         which python; which hadoop; hadoop version; which pyspark;
@@ -561,9 +573,9 @@ step_4bc_exec = BashOperator(
 step_4d_exec = BashOperator(
     task_id='step_4d_mks_prdt_issuance',
     bash_command="""
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         which python; which hadoop; hadoop version; which pyspark;
@@ -575,9 +587,9 @@ step_4d_exec = BashOperator(
 step_4e_exec = BashOperator(
     task_id='step_4e_fglf_prdt_issuance',
     bash_command="""
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         which python; which hadoop; hadoop version; which pyspark;
@@ -589,9 +601,9 @@ step_4e_exec = BashOperator(
 step_4f_exec = BashOperator(
     task_id='step_4f_ctp_prdt_issuance',
     bash_command="""
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         which python; which hadoop; hadoop version; which pyspark;
@@ -605,9 +617,9 @@ step_4f_exec = BashOperator(
 step_5_exec = BashOperator(
     task_id='step_5_create_final_table',
     bash_command="""
-        source /home/yanwy.weiran/anaconda3/etc/profile.d/conda.sh ;
+        source /home/ye.lu/anaconda3/etc/profile.d/conda.sh ;
         conda deactivate ;
-        kdestroy ; kinit -kt /home/yanwy.weiran/yanwy.weiran.keytab yanwy.weiran@CORP.AD.CTC ;
+        kdestroy ; kinit -kt /home/ye.lu/ye.lu.keytab ye.lu@CORP.AD.CTC ;
         export SPARK_MAJOR_VERSION=2;
         export HADOOP_CONF_DIR=/etc/hadoop/conf;
         which python; which hadoop; hadoop version; which pyspark;
@@ -644,6 +656,7 @@ step0_prep.set_downstream(step_1e_exec)
 step0_prep.set_downstream(step_1f_exec)
 
 step0_prep.set_downstream(step_2a_exec)
+step0_prep.set_downstream(step_4_prep_exec)
 step_2a_exec.set_downstream(step_2b_exec)
 
 step0_prep.set_downstream(delete_last_60_days)
@@ -677,6 +690,13 @@ step_4bc_exec.set_upstream(delete_last_60_days)
 step_4d_exec.set_upstream(delete_last_60_days)
 step_4e_exec.set_upstream(delete_last_60_days)
 step_4f_exec.set_upstream(delete_last_60_days)
+
+step_4a_exec.set_upstream(step_4_prep_exec)
+step_4bc_exec.set_upstream(step_4_prep_exec)
+step_4bc_exec.set_upstream(step_4_prep_exec)
+step_4d_exec.set_upstream(step_4_prep_exec)
+step_4e_exec.set_upstream(step_4_prep_exec)
+step_4f_exec.set_upstream(step_4_prep_exec)
 
 # step 5
 step_5_exec.set_upstream(step_4a_exec)
