@@ -1,0 +1,87 @@
+# .gitignore for prd_cia_trans_detail
+
+#############
+# Python    #
+#############
+# Ignore Python cache files and directories
+__pycache__/
+*.pyc
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+
+# Packaging/build artifacts
+build/
+dist/
+.eggs/
+*.egg-info/
+*.egg
+MANIFEST
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Test/coverage
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+#############
+# Jupyter   #
+#############
+.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+
+#############
+# Logs      #
+#############
+*.log
+log/
+logs/
+
+#########################
+# Editor/IDE/OS files   #
+#########################
+.DS_Store
+.idea/
+*.iml
+*.ipr
+*.iws
+*.swp
+*~
+.project
+
+##############################
+# Azure Data Factory Artifacts
+##############################
+integrationRuntime/
+linkedService/
+managedVirtualNetwork/
+publish_config.json
+
+##############################
+# Project-specific           #
+##############################
+.env
+
+# End of .gitignore

@@ -95,6 +95,10 @@ class CiaTransDetailConfig(object):
     V_FGLF_POS_DETAIL = {'prd': 'bw_customer_analytics2.prd_v_fglf_pos_detail',
                          'qat': 'bw_customer_analytics2.qat_v_fglf_pos_detail'}
 
+    # step_1f_ctp_rebrand_setup
+    CTP_RB_POS_DETAIL = {'prd': 'bw_customer_analytics2.prd_ctp_rb_pos_detail',
+                         'qat': 'bw_customer_analytics2.qat_ctp_rb_pos_detail'}
+
     # Step_1a/c/d/e/f gift card redeem
     CTR_GIFT_REDEEM_DETAIL = {'prd': 'bw_customer_analytics2.prd_ctr_gift_redeem_details',
                               'qat': 'bw_customer_analytics2.qat_ctr_gift_redeem_details'}
@@ -165,7 +169,8 @@ class CiaTransDetailConfig(object):
                         'qat': 'bw_customer_analytics2.qat_ctp_pos_detail_ctfs_hash_tokens'}
 
     # step 4 precursor
-    NOT_EARN_LMS_TXN = 'bw_customer_analytics2.not_earn_lms_txn'
+    NOT_EARN_LMS_TXN = {'prd': 'bw_customer_analytics2.prd_not_earn_lms_txn',
+                        'qat': 'bw_customer_analytics2.qat_not_earn_lms_txn'}
 
     # Step_4a
     TRANSACTION_DETAIL = {'prd': 'bw_customer_analytics_preprod.prd_cia_transaction_detail',
