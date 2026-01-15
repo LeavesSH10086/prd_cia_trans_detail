@@ -1,5 +1,5 @@
 """
-spark-submit --master yarn /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py O 20231205000000 50 350 qat
+spark-submit --master yarn /home/ye.lu/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py O 20230101000000 50 350 qat
 """
 
 import sys
@@ -16,12 +16,12 @@ import time
 
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -758,7 +758,7 @@ class BuildTransactionSku:
 
 
         point_dtl = (hc.sql("""select cardnumber,
-                                        originating_transnumber, 
+                                        originating_transnumber1 as originating_transnumber,  
                                         bonuscode,
                                         sum(earnedonvalue) as earned_on_value,
                                         sum(loyaltycurrency_earned) as loyalty_currency,
@@ -769,7 +769,7 @@ class BuildTransactionSku:
                                     from (
                                      select 
                                      *,
-                                     first_value(transactiontype0)  over (partition by originating_transnumber order by pointdate desc)  as transactiontype1
+                                     first_value(transactiontype0)  over (partition by originating_transnumber1 order by pointdate desc)  as transactiontype1
                                      from 
                                      (
                                         select * , 
@@ -795,6 +795,10 @@ class BuildTransactionSku:
                                                 when transactiontype like '%Redeem%' and array_contains(c1, 'Return') then 'Return'
                                                 when transactiontype like '%Redeem%' and array_contains(c1, 'Reversal') then 'Reversal'
                                             else transactiontype end as new_transactiontype,
+                                            case when transnumber like '%_RT' then regexp_replace(transnumber, '_RT', '') 
+                                            else transnumber end as transnumber1,
+                                            case when originating_transnumber like '%_RT' then regexp_replace(originating_transnumber, '_RT', '') 
+                                            else originating_transnumber end as originating_transnumber1,
                                             *
 
                                             from(
@@ -816,7 +820,7 @@ class BuildTransactionSku:
                                         ) as d
 
                                     group by  cardnumber,
-                                        originating_transnumber, 
+                                        originating_transnumber1, 
                                         bonuscode
                         """
                             # .format(start_ts=20181001000000, end_ts=20181010000000,
@@ -922,6 +926,17 @@ class BuildTransactionSku:
         )
         return df_gift_purchase
 
+    def get_not_earn_lms_txn(self):
+
+        not_earn_lms_txn = (hc.sql("""
+            select * 
+            from {tbl}
+            where txn_banner IN ('CTR', 'PTY')
+        """.format(tbl=constants.NOT_EARN_LMS_TXN[env_code])
+                                   )
+                            )
+        return not_earn_lms_txn
+
 
     def ctr_product_issuance(self):
         """
@@ -982,6 +997,7 @@ class BuildTransactionSku:
         product = self.ctr_product_dim
         product.cache()
         print('product:', product.count())
+
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
@@ -1133,6 +1149,8 @@ class BuildTransactionSku:
         # lms.unpersist()
         # ctr.unpersist()
 
+        not_earn_lms_txn = self.get_not_earn_lms_txn()
+
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
         df_coupon = self.get_coupon()
@@ -1183,7 +1201,36 @@ class BuildTransactionSku:
                                 )
                         )
 
-        return ctr_issuance
+
+        # seperating the df based on current loyalty flag
+        ctr_issuance_loyalty = ctr_issuance.filter(col('loyalty_card_num').isNotNull())
+        ctr_issuance_non_loyalty = ctr_issuance.filter(col('loyalty_card_num').isNull())
+
+        # retrieve loyalty info for not_earn_lms_txn in main df
+        ctr_issuance_non_loyalty = (ctr_issuance_non_loyalty.join(not_earn_lms_txn,
+                                                                  ctr_issuance['lms_transaction_id'] ==
+                                                                  not_earn_lms_txn['lms_id'],
+                                                                  'left')  ##updating the loyalty flag if needed
+                                    .withColumn('loyalty_card_num', coalesce(ctr_issuance['loyalty_card_num'],
+                                                                             not_earn_lms_txn['cardnumber']))
+                                    .withColumn('epcl_profileid', coalesce(ctr_issuance['epcl_profileid'],
+                                                                           not_earn_lms_txn['epcl_profile_id']))
+                                    .withColumn('enrollment_status', coalesce(ctr_issuance['enrollment_status'],
+                                                                              not_earn_lms_txn[
+                                                                                  'epcl_enrollment_status']))
+                                    .withColumn('epcl_cardstatus', coalesce(ctr_issuance['epcl_cardstatus'],
+                                                                            not_earn_lms_txn['epcl_card_status']))
+                                    .withColumn('suspendedflag', coalesce(ctr_issuance['suspendedflag'],
+                                                                          not_earn_lms_txn['suspended_flag']))
+                                    .withColumn('transactiontype', coalesce(ctr_issuance['transactiontype'],
+                                                                            not_earn_lms_txn['transaction_type']))
+                                    .withColumn('banner',
+                                                coalesce(ctr_issuance['banner'], not_earn_lms_txn['txn_banner']))
+                                    .select(*self.col_list))
+
+        ctr_issuance_final = ctr_issuance_loyalty.union(ctr_issuance_non_loyalty)
+
+        return ctr_issuance_final
 
 
 if __name__ == '__main__':

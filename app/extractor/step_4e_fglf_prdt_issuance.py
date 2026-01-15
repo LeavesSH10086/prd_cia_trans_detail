@@ -18,12 +18,12 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -67,7 +67,11 @@ class BuildTransactionSku:
             self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")
 
         self.fglf_product_dim = self.fglf_product_dim()
+        self.fglf_product_dim.cache()
+        self.fglf_product_dim.count()
         self.lms_bonus_reference = self.lms_bonus_reference()
+        self.lms_bonus_reference.cache()
+        self.lms_bonus_reference.count()
 
         self.col_list = [col('banner').cast(StringType()),
                          col('store_num').cast(StringType()),
@@ -386,23 +390,63 @@ class BuildTransactionSku:
 
         # updated the store query to manually add 831 store with banner_cd HOC
         store = (hc.sql("""
-                select distinct store_num, store_name, state_province as store_province, city as store_city,
-                    store_status, postal_code as store_postal_code, FSA as store_fsa, banner_cd as banner,
-                    ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
-                    as rownumber
-                from {tbl}
-                where sbu_cd in ('FGL')
-                and banner_cd not in ('SPC', 'ATM', 'MRK', 'PHL') 
-                UNION ALL
-                select distinct 
-                store_num, store_name, state_province as store_province, city as store_city,
-                store_status, postal_code as store_postal_code, FSA as store_fsa, 'HOC' as banner,
-                ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status)
-                as rownumber
-                from {tbl}
-                where sbu_cd in ('FGL')
-                and banner_cd not in ('SPC', 'ATM', 'MRK', 'PHL') 
-                and store_num = '831'
+                            select distinct store_num, 
+                                                       store_name, 
+                                                       state_province as store_province, 
+                                                       city as store_city,
+                                                       store_status, 
+                                                       postal_code as store_postal_code, 
+                                                       FSA as store_fsa, 
+                                                       banner_cd as banner,
+                                                       ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status) as rownumber
+                            from  {tbl}
+                            where sbu_cd in ('FGL')
+                            and banner_cd not in ('SPC', 'ATM', 'FGL', 'FLRSE', 'HX', 'SM', 'NS') 
+                            and store_num not in ('604', '691', '788', '838','3117', '3157', '3158', '3159', '3605')
+                            UNION ALL
+                            select distinct store_num, 
+                                   store_name, 
+                                   state_province as store_province, 
+                                   city as store_city,
+                                   store_status, 
+                                   postal_code as store_postal_code, 
+                                   FSA as store_fsa, 
+                                   banner_cd as banner,
+                                   ROW_NUMBER() OVER (PARTITION BY store_num ORDER BY store_num, banner_cd DESC) as rownumber
+                            from {tbl}
+                            where sbu_cd in ('FGL')
+                            and banner_cd not in ('SPC', 'ATM', 'FGL', 'FLRSE', 'HX', 'SM', 'NS') 
+                            and store_num in ('604', '691', '788', '838','3117', '3157', '3158', '3159', '3605')
+                            UNION ALL
+                                select 5501 as store_num,
+                                       null as store_name, 
+                                       null as store_province, 
+                                       null as store_city,
+                                       null as store_status, 
+                                       null as store_postal_code, 
+                                       null as store_fsa,
+                                       'BM' as banner,
+                                       1 as rownumber
+                            UNION ALL
+                                select 998 as store_num,
+                                       null as store_name, 
+                                       null as store_province, 
+                                       null as store_city,
+                                       null as store_status, 
+                                       null as store_postal_code, 
+                                       null as store_fsa,
+                                       'SEF' as banner,
+                                       1 as rownumber
+                            UNION ALL
+                                    select 3394 as store_num,
+                                           null as store_name, 
+                                           null as store_province, 
+                                           null as store_city,
+                                           null as  store_status, 
+                                           null as store_postal_code, 
+                                           null as store_fsa, 
+                                           'SEF' as banner,
+                                            1 as rownumber
                 """
                         .format(tbl=constants.STORE_LOOKUP))
                  .filter(col('rownumber') == lit(1)))
@@ -963,6 +1007,17 @@ class BuildTransactionSku:
         )
         return df_gift_purchase
 
+    def get_not_earn_lms_txn(self):
+
+        not_earn_lms_txn = (hc.sql("""
+            select * 
+            from {tbl}
+            where txn_banner IN ('HOC', 'ATF', 'SEF', 'SRF')
+        """.format(tbl=constants.NOT_EARN_LMS_TXN[env_code])
+        )
+        )
+        return not_earn_lms_txn
+
 
     def product_issuance(self):
 
@@ -1192,6 +1247,8 @@ class BuildTransactionSku:
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date')
 
+        not_earn_lms_txn = self.get_not_earn_lms_txn()
+
         df_coupon = self.get_coupon()
         df_gift_redeem = self.get_gift_redeem()
         df_gift_purchase = self.get_gift_purchase()
@@ -1236,6 +1293,23 @@ class BuildTransactionSku:
                   .select(*self.col_list
                           )
                   )
+
+        # seperating the df based on loyalty card number
+        issuance_loyalty = detail.filter(col('loyalty_card_num').isNotNull())
+        issuance_non_loyalty = detail.filter(col('loyalty_card_num').isNull())
+
+        # retrieve loyalty info for not_earn_lms_txn in main df
+        issuance_non_loyalty = (issuance_non_loyalty.join(not_earn_lms_txn, detail['lms_transaction_id'] == not_earn_lms_txn['lms_id'], 'left') ##updating the loyalty flag if needed
+                                      .withColumn('epcl_profileid', coalesce(detail['epcl_profileid'], not_earn_lms_txn['epcl_profile_id']))
+                                      .withColumn('enrollment_status', coalesce(detail['enrollment_status'], not_earn_lms_txn['epcl_enrollment_status']))
+                                      .withColumn('epcl_cardstatus', coalesce(detail['epcl_cardstatus'], not_earn_lms_txn[ 'epcl_card_status']))
+                                      .withColumn('suspendedflag', coalesce(detail['suspendedflag'], not_earn_lms_txn['suspended_flag']))
+                                      .withColumn('transactiontype', coalesce(detail['transactiontype'], not_earn_lms_txn[ 'transaction_type']))
+                                      .withColumn('loyalty_card_num', coalesce(detail['loyalty_card_num'], not_earn_lms_txn['cardnumber']))
+                                      .select(*self.col_list)
+                                )
+
+        detail = issuance_loyalty.union(issuance_non_loyalty)
 
         return detail
 

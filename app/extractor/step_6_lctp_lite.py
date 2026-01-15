@@ -12,14 +12,14 @@ from pyspark import SparkConf, SparkContext
 from pyspark.sql import HiveContext, SparkSession
 from pyspark.sql.functions import *
 from pyspark.sql.window import Window
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from pyspark.sql.types import StringType, IntegerType
 
 if __name__ == '__main__':
     print("starting back up")
 
     conf = SparkConf()
-    conf.setAppName("Prepare LCTP Detail for Last 2 years")
+    conf.setAppName("Prepare LCTP Detail for Last 35 days")
     print("This is the name of the script: ", sys.argv[0])
 
     minExecutors = 25
@@ -45,17 +45,29 @@ if __name__ == '__main__':
     hc.sql("SET hive.mapred.supports.subdirectories=true")
     hc.sql("SET mapreduce.input.fileinputformat.input.dir.recursive=true")
 
-    main_table = hc.sql("""
-    select * from bw_customer_analytics_preprod.prd_cia_transaction_detail
-    where 
-    p_trans_dateid >='20230101'
-    """)
+    today = date.today()
+    start_date = today - timedelta(days=35)
+    today_str = today.strftime('%Y%m%d')
+    start_date_str = start_date.strftime('%Y%m%d')
 
-    (main_table
-     .write.mode('overwrite')
-     .partitionBy('p_banner', 'p_trans_dateid')
+    print(f"------------------------The dates are from {start_date_str} to {today_str}---------------------------")
+    print(f"------------------------where p_trans_dateid between '{start_date_str}' and '{today_str}'-----------------------------")
+
+    main_table = hc.sql(f"""
+                        select * from bw_customer_analytics_preprod.prd_cia_transaction_detail
+                        where 
+                        p_trans_dateid between '{start_date_str}' and '{today_str}'
+                        """)
+
+    (main_table.repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')
+     .write.mode('append')
+     .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .saveAsTable('bw_customer_analytics_preprod.prd_cia_transaction_detail_lit'))
+    .parquet(
+        'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail_lit')
+    )
+
+    hc.sql("""MSCK REPAIR TABLE bw_customer_analytics_preprod.prd_cia_transaction_detail_lit""")
 
     # SHOW CREATE TABLE bw_customer_analytics_preprod.cia_transaction_summary
 # conda deactivate;

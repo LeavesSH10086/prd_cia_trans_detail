@@ -15,12 +15,12 @@ import time
 import subprocess
 
 # import modules.constants as constants
-sys.path.append("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 from app.configuration.config import CiaTransDetailConfig
 from app.transformer import utils
-sys.path.remove("/home/yanwy.weiran/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
+sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -76,7 +76,8 @@ class BuildTransactionSku:
                 self.css_start_ts = '20220325000000'
                 self.css_start_dt = '2022-03-25'
                 # End date
-                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
+                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
+                # self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
                 self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")  # End date YYYY-DD-MM
                 print('Auditworks date range: ' + self.last_batch_dt + '-- ' + self.adtwks_end_dt)
                 print('CSS date range: ' + self.css_start_dt + '-- ' + self.new_batch_dt)
@@ -85,7 +86,8 @@ class BuildTransactionSku:
                 print('CSS Only')
                 print('CSS date range:')
 
-                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
+                self.new_batch_ts = str(datetime.now().strftime("%Y%m%d%H%M%S"))
+                # self.new_batch_ts = str(datetime.now().strftime("%Y%m%d000000"))  # End date: today 20220404160629
                 self.new_batch_dt = datetime.now().strftime("%Y-%m-%d")  # End date YYYY-DD-MM
 
                 print('CSS date range: ' + self.last_batch_dt + '-- ' + self.new_batch_dt)
@@ -437,6 +439,7 @@ class BuildTransactionSku:
                 .filter(col('product_tier') == col('max_tier'))
                 )
         ##### [20220915 Brand Offers]##################################################
+        w = Window.partitionBy("bonuscode", "keycode", "brand_name_c").orderBy("keyvalue")
         fgl_brand = (bonus.join(spc_brand_offercode, 'bonuscode', 'inner')
                      .withColumn('product_level', lit('BRAND'))
                      .withColumn('brand_name_c',
@@ -445,6 +448,9 @@ class BuildTransactionSku:
                                 .otherwise(upper(regexp_replace(substring(bonus['keyvalue'], 1, 20), "[^0-9A-Za-z]+", "")))
                                  )
                      .withColumn('b', lit('FGL'))
+                     .withColumn("brand_dedup", row_number().over(w))
+                     .filter(col("brand_dedup") == lit(1))
+                     .drop("brand_dedup")
                      )
 
         fgl_product = (self.fgl_product_dim.filter(col('prd_upc') != lit(''))
@@ -841,7 +847,7 @@ class BuildTransactionSku:
         Schedule (should add as dependence for CIA pipeline):
         http://p9cpwpds6e1.corp.ad.ctc:8089/tree?dag_id=prd_fgl_ecomm_order_mapping
         Refresh table:
-        $ spark-submit --master yarn /home/yanwy.weiran/projects/prd_fgl_ecomm_order_mapping/pipeline.py --espdate 20201012 --job-conf conf/conf.json
+        $ spark-submit --master yarn /home/ye.lu/projects/prd_fgl_ecomm_order_mapping/pipeline.py --espdate 20201012 --job-conf conf/conf.json
 
         :param end_dt:
         :return:
@@ -1554,38 +1560,49 @@ class BuildTransactionSku:
         )
         return df_gift_purchase
 
+    def get_not_earn_lms_txn(self):
+
+        not_earn_lms_txn = (hc.sql("""
+              select * 
+              from {tbl}
+              where txn_banner IN ('SPC', 'ATM', 'PHL')
+          """.format(tbl=constants.NOT_EARN_LMS_TXN[env_code])
+                                   )
+                            )
+        return not_earn_lms_txn
+
     def trigger_func(self):
 
         lms = (
             self.lms_product_issuance()  # this is the result set of lms_point_detial, lms_transaction_detail, lms_bonus_reference
-                # .withColumn('slen', str_length(col('originating_transnumber') - lit(2)))
-                .withColumn('ecomm_opid',
-                            when(substring(col('originating_transnumber'), 8, 4) == lit('9999'), lit('9999')).otherwise(
-                                '999'))
-                .withColumn('fixed_length',
-                            length(regexp_extract(col('originating_transnumber'), '(\w+\d+RTN)(\d+)', 2)) - 2)
-                .withColumn('before_rtn', regexp_extract(col('originating_transnumber'), '(\w+\d+RTN)(\d+)', 2))
-                .withColumn('ctc_join_key',
-                            ############################################################### Follwing logic should change for ectm rtn fix
-                            # LMS: RTN Length -- 31, 32
-                            # LMS LENGTH after RTN:  31 --> 9   32 --> 10
-                            # POS: RTN Length -- 33, 34
-                            # POS LENGTH after RTN -- 33 --> 11 34 --> 12
-                            when(
-                                (col('originating_transnumber').like("%RTN%"))
-                                ,
-                                concat(
-                                    substring(col('originating_transnumber'), 1, 7),
-                                    col('ecomm_opid'),
-                                    regexp_replace(substring(col('transaction_date'), 1, 10), '-', ''),
-                                    lit('RTN'),
-                                    expr("substring(before_rtn, 1, fixed_length)")
-                                )
+            # .withColumn('slen', str_length(col('originating_transnumber') - lit(2)))
+            .withColumn('ecomm_opid',
+                        when(substring(col('originating_transnumber'), 8, 4) == lit('9999'), lit('9999')).otherwise(
+                            '999'))
+            .withColumn('fixed_length',
+                        length(regexp_extract(col('originating_transnumber'), '(\w+\d+RTN)(\d+)', 2)) - 2)
+            .withColumn('before_rtn', regexp_extract(col('originating_transnumber'), '(\w+\d+RTN)(\d+)', 2))
+            .withColumn('ctc_join_key',
+                        ############################################################### Follwing logic should change for ectm rtn fix
+                        # LMS: RTN Length -- 31, 32
+                        # LMS LENGTH after RTN:  31 --> 9   32 --> 10
+                        # POS: RTN Length -- 33, 34
+                        # POS LENGTH after RTN -- 33 --> 11 34 --> 12
+                        when(
+                            (col('originating_transnumber').like("%RTN%"))
+                            ,
+                            concat(
+                                substring(col('originating_transnumber'), 1, 7),
+                                col('ecomm_opid'),
+                                regexp_replace(substring(col('transaction_date'), 1, 10), '-', ''),
+                                lit('RTN'),
+                                expr("substring(before_rtn, 1, fixed_length)")
                             )
-                            .otherwise(col('originating_transnumber'))
-                            )
-                .repartition(600,
-                             ["banner", 'originating_transnumber', 'upc_prd_num'])
+                        )
+                        .otherwise(col('originating_transnumber'))
+                        )
+            .repartition(600,
+                         ["banner", 'originating_transnumber', 'upc_prd_num'])
         )
 
         lms.cache()
@@ -1806,42 +1823,42 @@ class BuildTransactionSku:
                                      [pos['lms_transaction_id'] == lms_product['ctc_join_key'],
                                       pos['upc_no'] == lms_product['upc_prd_num']],
                                      'inner')
-            .join(ectm_product,
-                  [pos['lms_transaction_id'] == ectm_product['originating_lms_transaction_id'],
-                   pos['upc_no'] == ectm_product['product_num']],
-                  'left')
-            .drop(lms_product['transaction_date'])
-            .withColumn('product_bonuscode_detail_updated',
-                        create_map(
-                            lit('bonuscode'),
-                            lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
+        .join(ectm_product,
+              [pos['lms_transaction_id'] == ectm_product['originating_lms_transaction_id'],
+               pos['upc_no'] == ectm_product['product_num']],
+              'left')
+        .drop(lms_product['transaction_date'])
+        .withColumn('product_bonuscode_detail_updated',
+                    create_map(
+                        lit('bonuscode'),
+                        lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
 
-                            lit('loyaltycurrency_earned'),
-                            coalesce(
-                                round(ectm_product['sku_loyalty_currency_amt'], 4),
-                                round(
-                                    (lms_product['product_bonuscode_detail_exploded'].getItem(
-                                        'loyaltycurrency_earned')
-                                     *
-                                     (pos['sales'] / lms_product[
-                                         'product_bonuscode_detail_exploded'].getItem(
-                                         'earnedonvalue'))
-                                     ), 4)
-                            ),
-                            lit('description'),
-                            lms_product['product_bonuscode_detail_exploded'].getItem('description')
-                        )
-                        )
-            .select(pos['lms_transaction_id'].alias('lms_transaction_id1'),
-                    lms_product['cardnumber'].alias('loyalty_card_num1'),
-                    pos['upc_no'].alias('upc_no1'),
-                    pos['transaction_date'].alias('transaction_date1'),
-                    col('product_bonuscode_detail_updated'))
-            .groupBy('lms_transaction_id1',
-                     'loyalty_card_num1',
-                     'upc_no1',
-                     'transaction_date1')
-            .agg(
+                        lit('loyaltycurrency_earned'),
+                        coalesce(
+                            round(ectm_product['sku_loyalty_currency_amt'], 4),
+                            round(
+                                (lms_product['product_bonuscode_detail_exploded'].getItem(
+                                    'loyaltycurrency_earned')
+                                 *
+                                 (pos['sales'] / lms_product[
+                                     'product_bonuscode_detail_exploded'].getItem(
+                                     'earnedonvalue'))
+                                 ), 4)
+                        ),
+                        lit('description'),
+                        lms_product['product_bonuscode_detail_exploded'].getItem('description')
+                    )
+                    )
+        .select(pos['lms_transaction_id'].alias('lms_transaction_id1'),
+                lms_product['cardnumber'].alias('loyalty_card_num1'),
+                pos['upc_no'].alias('upc_no1'),
+                pos['transaction_date'].alias('transaction_date1'),
+                col('product_bonuscode_detail_updated'))
+        .groupBy('lms_transaction_id1',
+                 'loyalty_card_num1',
+                 'upc_no1',
+                 'transaction_date1')
+        .agg(
             collect_list(col('product_bonuscode_detail_updated')).alias('product_bonuscode_detail'),
             sum(col('product_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
                 'product_loyaltycurrency_earned'))
@@ -1891,11 +1908,11 @@ class BuildTransactionSku:
                           .select(col_other)
                           .groupBy(col_other1)
                           .agg(collect_list(col('other_bonuscode_detail_updated')).alias('other_bonuscode_detail'),
-                              sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
-                                  'other_loyaltycurrency_earned'),
-                              sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
-                                  'loyaltycurrency_redeemed')
-                              )
+                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_earned')).alias(
+                                   'other_loyaltycurrency_earned'),
+                               sum(col('other_bonuscode_detail_updated').getItem('loyaltycurrency_redeemed')).alias(
+                                   'loyaltycurrency_redeemed')
+                               )
                           .drop('dummy_product_number')
                           )
 
@@ -1907,6 +1924,8 @@ class BuildTransactionSku:
         #               mode='overwrite',
         #               path='hdfs://prd/business_workspace/encrypted/customer_analytics2/database/hz_test_gc_coupon_fgl_other_issuance')
         # )
+
+        not_earn_lms_txn = self.get_not_earn_lms_txn()
 
         df_coupon = self.get_coupon()
         df_gift_redeem = self.get_gift_redeem()
@@ -1934,18 +1953,18 @@ class BuildTransactionSku:
                         [other_issuance['pos_transaction_id'] == df_coupon['transaction_id']],
                         'left')
                   .withColumn("coupon_flag",
-                            when(df_coupon['coupon_flag_stg'] == lit('Y'), lit('Y'))
-                            .otherwise(lit('N'))
-                            )
+                              when(df_coupon['coupon_flag_stg'] == lit('Y'), lit('Y'))
+                              .otherwise(lit('N'))
+                              )
                   .withColumn("coupon_details", df_coupon['coupon_details'])
                   .join(df_gift_redeem,
                         [other_issuance['pos_transaction_id'] == df_gift_redeem['transaction_id']],
                         'left'
                         )
                   .withColumn("gift_card_redeem_flag",
-                        when(df_gift_redeem['gift_card_redeem_flag_stg'] == lit('Y'), lit('Y'))
-                        .otherwise(lit('N'))
-                        )
+                              when(df_gift_redeem['gift_card_redeem_flag_stg'] == lit('Y'), lit('Y'))
+                              .otherwise(lit('N'))
+                              )
                   .withColumn("gift_card_redeem_details", df_gift_redeem['gift_card_redeem_details'])
                   .join(df_gift_purchase,
                         [other_issuance['pos_transaction_id'] == df_gift_purchase['transaction_id']],
@@ -1961,6 +1980,36 @@ class BuildTransactionSku:
                         'left')
                   .select(*self.col_list)
                   )
+
+        # seperating the df based on current loyalty card number
+        issuance_loyalty = detail.filter(col('loyalty_card_num').isNotNull())
+        issuance_non_loyalty = detail.filter(col('loyalty_card_num').isNull())
+
+        # retrieve loyalty info for not_earn_lms_txn in main df
+        issuance_non_loyalty = (issuance_non_loyalty.join(not_earn_lms_txn,
+                                                          issuance_non_loyalty['lms_transaction_id'] ==
+                                                          not_earn_lms_txn['lms_id'],
+                                                          'left')  ##updating the loyalty flag if needed
+                                .withColumn('loyalty_card_num',
+                                            coalesce(issuance_non_loyalty['loyalty_card_num'],
+                                                     not_earn_lms_txn['cardnumber']))
+                                .withColumn('epcl_profileid', coalesce(issuance_non_loyalty['epcl_profileid'],
+                                                                       not_earn_lms_txn['epcl_profile_id']))
+                                .withColumn('enrollment_status',
+                                            coalesce(issuance_non_loyalty['enrollment_status'],
+                                                     not_earn_lms_txn['epcl_enrollment_status']))
+                                .withColumn('epcl_cardstatus', coalesce(issuance_non_loyalty['epcl_cardstatus'],
+                                                                        not_earn_lms_txn[
+                                                                            'epcl_card_status']))
+                                .withColumn('suspendedflag', coalesce(issuance_non_loyalty['suspendedflag'],
+                                                                      not_earn_lms_txn['suspended_flag']))
+                                .withColumn('transactiontype', coalesce(issuance_non_loyalty['transactiontype'],
+                                                                        not_earn_lms_txn[
+                                                                            'transaction_type']))
+                                .select(*self.col_list)
+                                )
+
+        detail = issuance_loyalty.union(issuance_non_loyalty)
 
         return detail
 
