@@ -2,6 +2,7 @@
 # spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py O 20231205000000 50 350 qat
 
 import sys, os
+from pathlib import Path
 
 sys.path.append(os.getcwd())
 from pyspark import SparkConf, SparkContext
@@ -14,13 +15,11 @@ from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, Da
 import time
 import subprocess
 
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -1441,7 +1440,7 @@ class BuildTransactionSku:
             or 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
             )
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1476,7 +1475,7 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd like 'Transaction%')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -1510,7 +1509,7 @@ class BuildTransactionSku:
             transaction_date between {start_dt} and {end_dt}
             AND 
             (bonus_qualifier_cd is null and bonus_cd = 'REDEEM')
-            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT[env_code],
+            """.format(tbl=constants.BASE_ECTM_ITEM_CHANGE_FCT,
                        start_dt=self.last_batch_dt,
                        end_dt=self.new_batch_dt)
         )
@@ -2067,7 +2066,7 @@ if __name__ == '__main__':
     hc.setConf("hive.exec.dynamic.partition", "true")
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
 
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     product_issuance = BuildTransactionSku(load_type, last_batch_ts).trigger_func()
 
@@ -2105,8 +2104,7 @@ if __name__ == '__main__':
      .write.mode(mode)
      .partitionBy('p_banner', 'p_trans_monthid', 'p_trans_dateid')
      .option("maxRecordsPerFile", 1000000)
-     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-             .format(tblname=tblname.lower(), suf=suffix)))
+     .parquet('{path}{tblname}{suf}'.format(path=constants.HDFS_PATH[env_code], tblname=tblname.lower(), suf=suffix)))
 
     print('IT GETS HERE')
     #

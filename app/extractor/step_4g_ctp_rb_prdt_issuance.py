@@ -1,10 +1,9 @@
 # import constants
 # import utils
 
-import sys
-from pyspark import SparkConf, SparkContext
-
 import sys, os
+from pyspark import SparkConf, SparkContext
+from pathlib import Path
 
 sys.path.append(os.getcwd())
 
@@ -16,13 +15,11 @@ from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, Da
 import time
 import subprocess
 
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 
 
 class BuildTransactionSku:
@@ -48,16 +45,7 @@ class BuildTransactionSku:
         print('new_batch_ts:', self.new_batch_ts)
         print('last_batch_dt:', self.last_batch_dt)
 
-        self.rebrand_sites = [
-            '30670', '30664', '30750', '30603', '30517', '30684', '30524', '30516', '30520', '30501', '30519', '30643',
-            '30506', '30662',
-            '30528', '30661', '30747', '30738', '30543', '30681', '30696', '30633', '30694', '30625', '30539', '30595',
-            '30648', '30526',
-            '30594', '30533', '30777', '30582', '30623', '30677', '30581', '30744', '30682', '30580', '30596', '30748',
-            '30782', '30513',
-            '30678', '30577', '30773', '30770', '30576', '30606', '30673', '30579', '30511', '30680', '30578', '30688',
-            '30740', '30613'
-        ]
+        self.rebrand_sites = [row.store_num for row in self.ctp_pos_detail().select("store_num").distinct().collect() if row.store_num != "25305"]
         self.rebrand_sites_str = ",".join(f"'{site}'" for site in self.rebrand_sites)
         print('rebrand sites in string: ', self.rebrand_sites_str)
 
@@ -267,10 +255,10 @@ class BuildTransactionSku:
                     select distinct 
                         trim(regexp_replace(bonuscode,'"','')) as bonuscode ,
                         trim(regexp_replace(bonuscode,'"','')) as bc,
-                        regexp_replace(ruledescription,'"','') as ruledescription,
+                        -- regexp_replace(ruledescription,'"','') as ruledescription,
                         regexp_replace(bonusstatus,'"','')  as bonusstatus	,
-                        regexp_replace(description,'"','') as description,
-                        regexp_replace(shortdesc,'"','') as shortdesc,
+                        max(regexp_replace(description,'"','')) as description,
+                        -- regexp_replace(shortdesc,'"','') as shortdesc,
                         from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                         from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
                         9999999 as keyvalue        
@@ -282,28 +270,40 @@ class BuildTransactionSku:
                         and regexp_replace(bonusstatus,'"','') = 'A'
                         and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                         and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                    group by
+                        trim(regexp_replace(bonuscode,'"','')),
+                        regexp_replace(bonusstatus,'"',''),
+                        from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")),
+                        from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss"))
                     """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                )
 
         sku = (hc.sql("""
-                        select distinct trim(regexp_replace(bonuscode,'"','')) as bonuscode ,
-                            regexp_replace(ruledescription,'"','') as ruledescription	,
+                        select trim(regexp_replace(bonuscode,'"','')) as bonuscode ,
+                            -- regexp_replace(ruledescription,'"','') as ruledescription	,
                             regexp_replace(bonusstatus,'"','')  as bonusstatus	,
-                            regexp_replace(description,'"','') as description,
-                            regexp_replace(shortdesc,'"','') as shortdesc,
+                            max(regexp_replace(description,'"','')) as description,
+                            -- regexp_replace(shortdesc,'"','') as shortdesc,
                             from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")) as  bonusstart,
                             from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
                             regexp_replace(keycode,'"','') as keycode	,
-                            regexp_replace(operator,'"','') as operator,
-                            cast(regexp_replace(keyvalue,'"','') as bigint) as keyvalue                         
+                            -- regexp_replace(operator,'"','') as operator,
+                            cast(coalesce(split(regexp_replace(keyvalue,'"',''), '_')[1], regexp_replace(keyvalue,'"','')) as bigint) as keyvalue                         
                         from epsilon_lms_unencrypted_raw.lms_bonus_reference
                         where record_type = 2
                             and regexp_replace(banner,'"','') in ('CTP', 'CIR')
                             and trim(regexp_replace(keycode,'"','')) = 'Line Item Sku'
                             and regexp_replace(bonusstatus,'"','') = 'A'
-                            and cast(regexp_replace(keyvalue,'"','') as bigint) is not null 
+                            and cast(coalesce(split(regexp_replace(keyvalue,'"',''), '_')[1], regexp_replace(keyvalue,'"','')) as bigint) is not null 
                             and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                             and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
+                        group by
+                            trim(regexp_replace(bonuscode,'"','')),
+                            regexp_replace(bonusstatus,'"',''),
+                            from_unixtime(unix_timestamp(bonusstart,"yyyy-MM-ddHH:mm:ss")),
+                            from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")),
+                            regexp_replace(keycode,'"',''),
+                            cast(coalesce(split(regexp_replace(keyvalue,'"',''), '_')[1], regexp_replace(keyvalue,'"','')) as bigint)
                             """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
                )
 
@@ -315,8 +315,9 @@ class BuildTransactionSku:
 
         product = self.ctp_product_dim
 
-        col_lst = ['bonuscode', 'ruledescription',  # 'rulestart', 'ruleend',
-                   'bonusstatus', 'description', 'shortdesc', 'bonusstart', 'bonusend',
+        col_lst = ['bonuscode', #'ruledescription',  # 'rulestart', 'ruleend',
+                   'bonusstatus', 'description', #'shortdesc',
+                   'bonusstart', 'bonusend',
                    'product_number', 'DIVISION_CD', 'LOB_CD', 'CATEGORY_CD',
                    'SUBCATEGORY_CD', 'FINELINE_CD',
                    'BRAND_NAME', 'SUB_BRAND_NAME']
@@ -661,6 +662,28 @@ class BuildTransactionSku:
 
         return ctp_pos_detail
 
+    def get_survivor(self, pos_detail):
+        survivor_mapping = hc.sql(
+            """
+            select distinct victim, survivor
+            from bw_customer_analytics_preprod.prd_loyalty_card_survivor_mapping
+            lateral view explode(victim_array) tmp as victim
+            where survivor is not null
+              and survivor <> victim -- there are records that has same victim and survivor, will result in duplication
+            """
+        )
+
+        pos_detail = (
+            pos_detail.join(
+                survivor_mapping,
+                pos_detail['loyalty_card_number'] == survivor_mapping['victim'],
+                'left'
+            ).withColumn('survivor_card_num', col('survivor'))
+            .drop(survivor_mapping['victim'])
+        )
+
+        return pos_detail
+
     def ctp_product_issuance(self):
 
         product = self.ctp_product_dim
@@ -747,11 +770,15 @@ class BuildTransactionSku:
 
         w = Window.partitionBy('lms_transaction_id', 'transaction_date', 'bonuscode','cardnumber')
 
+        ctp = self.get_survivor(ctp)
+
         ctp_product_issuance = (ctp.join(lms_product,
                                          [ctp['lms_transaction_id'] == lms_product['lmsid'],
                                           ctp['product_num'] == lms_product['product_number'],
                                           ctp['transaction_date'] == lms_product['transaction_date'],
-                                          ctp['loyalty_card_number'] == lms_product['cardnumber']
+                                          # ctp['loyalty_card_number'] == lms_product['cardnumber']
+                                          ((ctp['loyalty_card_number'] == lms_product['cardnumber']) |
+                                           (ctp['survivor_card_num'] == lms_product['cardnumber']))
                                           ],
                                          'inner')
                             .drop(lms_product['product_number'])
@@ -821,7 +848,9 @@ class BuildTransactionSku:
                                        [ctp['lms_transaction_id'] == lms_other['lmsid'],
                                         ctp['dummy_product_number'] == lms_other['product_number'],
                                         ctp['transaction_date'] == lms_other['transaction_date'],
-                                        ctp['loyalty_card_number'] == lms_other['cardnumber']
+                                        # ctp['loyalty_card_number'] == lms_other['cardnumber']
+                                        ((ctp['loyalty_card_number'] == lms_other['cardnumber']) |
+                                         (ctp['survivor_card_num'] == lms_other['cardnumber']))
                                         ],
                                        'left')
                               .drop(lms_other['product_number'])
@@ -869,7 +898,9 @@ class BuildTransactionSku:
                               [ctp_other_issuance['lms_transaction_id'] == ctp_product_issuance['lms_transaction_id1'],
                                ctp_other_issuance['product_num'] == ctp_product_issuance['product_number1'],
                                ctp_other_issuance['transaction_date'] == ctp_product_issuance['transaction_date1'],
-                               ctp_other_issuance['loyalty_card_number'] == ctp_product_issuance['cardnumber1']
+                               # ctp_other_issuance['loyalty_card_number'] == ctp_product_issuance['cardnumber1']
+                               ((ctp_other_issuance['loyalty_card_number'] == ctp_product_issuance['cardnumber1']) |
+                                (ctp_other_issuance['survivor_card_num'] == ctp_product_issuance['cardnumber1']))
                                ],
                               'left')
                         .withColumn('total_loyaltycurrency_earned',
@@ -985,7 +1016,7 @@ if __name__ == '__main__':
     hc.setConf("spark.sql.parquet.writeLegacyFormat", "true")
     hc.setConf("spark.sql.broadcastTimeout", "36000")
 
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     ctp_product_issuance = BuildTransactionSku(load_type, last_batch_ts).ctp_product_issuance()
 
@@ -1018,8 +1049,8 @@ if __name__ == '__main__':
         suffix = '_backfill_ctp_20171201_20181231'
         mode = 'overwrite'
 
-    tbl_path = 'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(
-        tbl=tblname, suf=suffix)
+    tbl_path = '{path}{tbl}{suf}'.format(path=constants.HDFS_PATH[env_code], tbl=tblname, suf=suffix)
+    print(tbl_path)
 
     (ctp_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')

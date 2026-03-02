@@ -8,6 +8,7 @@ import sys, os
 sys.path.append(os.getcwd())
 # import constants
 # import utils
+from pathlib import Path
 
 from pyspark.sql import HiveContext
 from pyspark.sql.functions import *
@@ -17,13 +18,11 @@ from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, Da
 import time
 import subprocess
 
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -1354,7 +1353,7 @@ if __name__ == '__main__':
     hc.setConf("hive.exec.dynamic.partition", "true")
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
 
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     product_issuance = BuildTransactionSku(load_type, last_batch_ts).product_issuance()
 
@@ -1391,8 +1390,7 @@ if __name__ == '__main__':
      .option("maxRecordsPerFile", 1000000)
      # .parquet('hdfs://prd/business-workspace/customer_analytics/database/{tblname}'
      #          .format(tblname=tblname.lower())))
-     .parquet('hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tblname}{suf}'
-              .format(tblname=tblname.lower(), suf=suffix)))
+     .parquet('{path}{tblname}{suf}'.format(path=constants.HDFS_PATH[env_code], tblname=tblname.lower(), suf=suffix)))
 
     sc.stop()
 

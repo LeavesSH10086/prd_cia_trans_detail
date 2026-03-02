@@ -2,11 +2,11 @@
 spark-submit --master yarn /home/ye.lu/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py O 20230101000000 50 350 qat
 """
 
-import sys
-from pyspark import SparkConf, SparkContext
 import sys, os
+from pathlib import Path
 
 sys.path.append(os.getcwd())
+from pyspark import SparkConf, SparkContext
 from pyspark.sql import HiveContext, SparkSession
 from pyspark.sql.functions import *
 from datetime import datetime, timedelta
@@ -14,14 +14,11 @@ from pyspark.sql.window import Window
 from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, DateType, LongType, MapType
 import time
 
-
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -1274,7 +1271,7 @@ if __name__ == '__main__':
     hc.setConf("hive.exec.dynamic.partition", "true")
     hc.setConf("hive.exec.dynamic.partition.mode", "nonstrict")
 
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     ctr_product_issuance = BuildTransactionSku(load_type, last_batch_ts).ctr_product_issuance()
 
@@ -1285,8 +1282,7 @@ if __name__ == '__main__':
     suffix = ''
     mode = 'append'
 
-    tbl_path = '/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(tbl=tblname,
-                                                                                                     suf=suffix)
+    tbl_path = '{path}{tbl}{suf}'.format(path=constants.HDFS_PATH[env_code], tbl=tblname, suf=suffix)
     print('+++++ HDFS Path: {tbl_path}+++++'.format(tbl_path=tbl_path))
 
     ################################################################################################################

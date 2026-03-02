@@ -4,7 +4,7 @@ spark-submit --master yarn /home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_de
 
 """
 import sys, os
-
+from pathlib import Path
 sys.path.append(os.getcwd())
 
 from pyspark import SparkConf, SparkContext
@@ -17,13 +17,11 @@ from datetime import datetime, timedelta
 # import utils
 from pyspark.sql.types import StringType, IntegerType
 
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -695,7 +693,7 @@ if __name__ == '__main__':
     print("*starting Marks CTFS summary")
     print("*" * 80)
 
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     dbname, tblname = constants.MARKS_CTFS_SUMMARY[env_code].split('.')
     grp_totals_marks_df = BuildMarksCarTransSummary(last_batch_ts).marks_car_trans()
@@ -703,7 +701,7 @@ if __name__ == '__main__':
     (grp_totals_marks_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_marks_detail".format(env_code=env_code))
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tblname}".format(tblname=tblname))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
      .saveAsTable(constants.MARKS_CTFS_SUMMARY[env_code]))
@@ -718,7 +716,7 @@ if __name__ == '__main__':
     (grp_totals_fgl_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_fgl_detail".format(env_code=env_code))
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tblname}".format(tblname=tblname))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
      .saveAsTable(constants.FGL_CTFS_SUMMARY[env_code]))
@@ -733,7 +731,7 @@ if __name__ == '__main__':
     (grp_totals_fglf_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_fglf_detail".format(env_code=env_code))
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tblname}".format(tblname=tblname))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
      .saveAsTable(constants.FGLF_CTFS_SUMMARY[env_code]))
@@ -748,7 +746,7 @@ if __name__ == '__main__':
     (grp_totals_ctp_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_ctp_detail".format(env_code=env_code))
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tblname}".format(tblname=tblname))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
      .saveAsTable(constants.CTP_CTFS_SUMMARY[env_code]))
@@ -763,7 +761,7 @@ if __name__ == '__main__':
     (grp_totals_ctr_df
      .repartition(150)
      .write
-     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{env_code}_ctfs_total_ctr_detail".format(env_code=env_code))
+     .option("path", "hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tblname}".format(tblname=tblname))
      .mode('overwrite')
      .option("maxRecordsPerFile", 1000000)
      .saveAsTable(constants.CTR_CTFS_SUMMARY[env_code]))

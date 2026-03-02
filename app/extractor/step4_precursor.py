@@ -5,10 +5,9 @@ spark-submit --master yarn /prd_cia_trans_detail/app/extractor/step_4_precursor.
 # import constants
 # import utils
 
-import sys
-from pyspark import SparkConf, SparkContext
-
 import sys, os
+from pyspark import SparkConf, SparkContext
+from pathlib import Path
 
 sys.path.append(os.getcwd())
 
@@ -20,13 +19,11 @@ from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, Da
 import time
 import subprocess
 
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -164,10 +161,10 @@ if __name__ == '__main__':
     not_earn_lms_txn = BuildNotEarnStagingTbl(last_batch_ts).get_not_earn_lms_txn()
 
     # saving the staging tbl
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     # This tbl does not have a version for different environments
-    dbname, tblname = constants.NOT_EARN_LMS_TXN.lower().split('.')
+    dbname, tblname = constants.NOT_EARN_LMS_TXN[env_code].lower().split('.')
 
     # delete table before populating so we only keep a fresh copy per run
     print(f"DROPPING TABLE {dbname}.{tblname}")

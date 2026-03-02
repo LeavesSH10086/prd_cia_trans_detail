@@ -15,7 +15,8 @@ with
     FROM
         suncor_pos_encrypted_raw.bt9000_card_details c
     WHERE partition_batch_ts >= ${BATCH_START_TS} AND
-        Transaction_Card_Details_TriangleStoreNumber is not NULL
+        Transaction_Card_Details_TriangleStoreNumber is not NULL AND
+        Transaction_Card_Details_TriangleStoreNumber <> "25305"
     ORDER BY
         station_id_nw
     )
