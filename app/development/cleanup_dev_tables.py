@@ -1,22 +1,30 @@
 """
 Module Name: cleanup_dev_tables.py
 Description:
-    Command-line utility to safely delete unused development tables and their HDFS data for the LCTP parameterization project.
+    Command-line utility to safely delete unused development tables and their HDFS data.
+    
 Main Features:
-    - Lists all dev tables depend on the current dev.yaml configuration.
-    - Supports exclusion of specific tables via command-line arguments.
-    - Prompts for user confirmation before deletion.
-    - Drops Hive tables and removes associated HDFS data.
+    - Lists all dev tables based on the current dev.yaml configuration.
+    - Supports selective deletion via --delete argument or exclusion via --exclude.
+    - Validates table existence in Hive and HDFS before deletion.
+    - Prompts for user confirmation with configurable wait time before deletion.
+    - Drops Hive tables and removes associated HDFS data independently.
+    
 Usage:
-    spark-submit --master yarn cleanup_dev_tables.py --exclude <table1> <table2> ...
+    spark-submit --master yarn cleanup_dev_tables.py [--exclude table1 table2 ... | --delete table3 table4 ...]
+    
 Arguments:
     --exclude   : Optional. List of table names to exclude from deletion.
+    --delete    : Optional. List of table names to delete. If not provided, all dev tables will be considered for deletion (except those in --exclude).
 Example:
-    python cleanup_dev_tables.py --exclude bw_customer_analytics2.dev_myfeature_tmp_table
+    spark-submit --master yarn cleanup_dev_tables.py --exclude bw_customer_analytics2.dev_hz_myfeature_tmp_table
+    spark-submit --master yarn cleanup_dev_tables.py --delete bw_customer_analytics2.dev_hz_myfeature_tmp_table
+    
 Notes:
-    - Intended for use in the 'dev' environment only.
-    - Ensure dev.yaml is correct before running.
-    - This script will prompt for confirmation before any deletion occurs.
+    - Intended for 'dev' environment only. Script hardcodes env='dev' to prevent accidental deletions.
+    - Requires valid dev.yaml configuration in the development directory.
+    - Performs pre-deletion confirmation with configurable wait time from dev.yaml.
+    
 Author:
     Haoyi Zhang
 Created On:

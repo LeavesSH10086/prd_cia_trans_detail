@@ -1,0 +1,25 @@
+# 1. Create a new `lctp_yyyymmdd` release folder under deployment
+# 2. Add and complete `deploy_config.yaml` using this template
+# 3. Add and complete `lctp_yyyymmdd.sh` bash script
+
+# Release name (e.g., lctp_yyyymmdd)
+release: lctp_20260305
+
+tables:
+  # Target table (should always be LCTP Detail table)
+  target_table: bw_customer_analytics_preprod.prd_cia_transaction_detail
+  # Source table containing backfilled data
+  source_table: bw_customer_analytics2.dev_hz_rebrand_ctp_backfill_20250401_cia_transaction_detail
+  # Backup table (must not exist or must be empty)
+  backup_table: bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260306
+
+# Date format: yyyymmdd
+# NOTE: If start_date ends with "01", the process uses month-level filtering 
+# and backfill (ignores end_date and deletes the entire month). 
+# Otherwise, uses day-level filtering and backfill.
+window:
+  start_date: 20250401
+  end_date: 20260306
+
+# Banner to backfill: [CTR, FGL, MRK, FGLF, CTP]
+banner: [CTP]

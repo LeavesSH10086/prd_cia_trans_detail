@@ -10,21 +10,24 @@ Main Features:
     - Handles parameter parsing and overrides for scripts (single script only).
     - Provides detailed logging of script execution and configuration.
 Usage:
-    python run.py --mode <qat|prd|dev> [--script <script_name> | --chain <script1 script2 ...> | --run-all] [--param KEY=VALUE ...]
-Arguments:
+    python run.py --mode <qat|prd|dev> [--script <script_name> [--param KEY=VALUE ...] | --chain <script1 script2 ...> | --run-all [--banner <CTR|MRK|FGL|FGLF|CTP|CTP_REBRAND>] [--skip-CTFS]]
     --mode      : Required. Specifies the environment mode (qat, prd, or dev).
     --script    : Optional. Run a single script by filename.
     --chain     : Optional. Run a chain of scripts by filenames (in order).
     --run-all   : Optional. Run all scripts in the predefined execution order.
     --param     : Optional. Override script parameters (either all KEY=VALUE or all positional). 
                   Only support overriding single script parameters unless the chain of scripts uses the same parameters.
+    --banner    : Optional. Specify which banner's scripts to run when using --run-all. Required if --run-all is specified.
+    --skip-CTFS : Optional. Whether to skip running CTFS & precursor scripts when using --run-all. Default is false (i.e., run CTFS & precursor).
 Example:
     python run.py --mode dev --script step_1a_ctr_pos_setup.hql
+    python run.py --mode dev --chain step_1a_ctr_pos_setup.hql step_3a_ctr_pos_stg.hql
+    python run.py --mode dev --run-all --banner CTR MRK
 Notes:
     - Ensure that the required directories (services, extractor, configuration) and configuration files exist.
     - The script expects a configuration YAML file (e.g., dev.yaml) with environment and parameter mappings.
     - If you are running step 3 scripts that depend on CTFS tables, please ensure that CTFS 2a and 2b have been executed at least once.
-    - If you are running step 4 scripts that depend on precursor, please unsure that precursor step4 has been executed at least once.
+    - If you are running step 4 scripts that depend on precursor, please ensure that precursor step4 has been executed at least once.
 Author:
     Haoyi Zhang
 Created On:
