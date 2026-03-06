@@ -77,7 +77,7 @@ with
                 Transaction_Trans_Time_HHMMSS as transaction_time,
                 Shift_Number as shift_number,
                 'CTP' as p_banner,
-                substr(Transaction_BT_Local_Trans_Date,1,6) as p_trans_monthid,
+                substr(cast(Transaction_Trans_Date as string),1,6) as p_trans_monthid,
                 Transaction_S_18_Description_Cash_Off as cash_off,
                 Transaction_S_18_Description_Gas_Coupon as  gas_coupon,
                 Transaction_S_18_Description_Gift_Certificate as gift_certificate,
