@@ -4,10 +4,9 @@ spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_d
 # import constants
 # import utils
 
-import sys
-from pyspark import SparkConf, SparkContext
-
 import sys, os
+from pyspark import SparkConf, SparkContext
+from pathlib import Path
 
 sys.path.append(os.getcwd())
 
@@ -19,13 +18,11 @@ from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, Da
 import time
 import subprocess
 
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 ### For QAT
 # sys.path.append("/home/ye.lu/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -537,14 +534,14 @@ class BuildTransactionSku:
                          from_unixtime(unix_timestamp(bonusend,"yyyy-MM-ddHH:mm:ss")) as bonusend,
                          regexp_replace(keycode,'"','') as keycode	,
                          regexp_replace(operator,'"','') as operator,
-                         cast(regexp_replace(keyvalue,'"','') as bigint) as keyvalue                         
+                         cast(coalesce(split(regexp_replace(keyvalue,'"',''), '_')[1], regexp_replace(keyvalue,'"','')) as bigint) as keyvalue                     
                          from epsilon_lms_unencrypted_raw.lms_bonus_reference
                          where record_type = 2
                          and regexp_replace(banner,'"','') in ('CTP', 'HUS')
                          and trim(regexp_replace(keycode,'"','')) = 'Line Item Sku'
                          -- and rulestatus = 'A'
                          and regexp_replace(bonusstatus,'"','') = 'A'
-                         and cast(regexp_replace(keyvalue,'"','') as bigint) is not null 
+                         and cast(coalesce(split(regexp_replace(keyvalue,'"',''), '_')[1], regexp_replace(keyvalue,'"','')) as bigint) is not null 
                          and to_date(substr(bonusend, 1, 10)) >= "{start_dt}" 
                          and to_date(substr(bonusstart, 1, 10)) <= "{end_dt}" 
                          """.format(start_dt=self.last_batch_dt, end_dt=self.new_batch_dt))
@@ -1197,7 +1194,7 @@ if __name__ == '__main__':
     hc.setConf("spark.sql.parquet.writeLegacyFormat", "true")
     hc.setConf("spark.sql.broadcastTimeout", "36000")
 
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     ctp_product_issuance = BuildTransactionSku(load_type, last_batch_ts).ctp_product_issuance()
 
@@ -1231,8 +1228,7 @@ if __name__ == '__main__':
         mode = 'overwrite'
 
     # tbl_path = 'hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tbl}{suf}'.format(tbl=tblname, suf=suffix)
-    tbl_path = 'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'.format(
-        tbl=tblname, suf=suffix)
+    tbl_path = '{path}{tbl}{suf}'.format(path=constants.HDFS_PATH[env_code], tbl=tblname, suf=suffix)
 
     (ctp_product_issuance
      .repartition('p_banner', 'p_trans_monthid', 'p_trans_dateid')

@@ -5,10 +5,9 @@ spark-submit --master yarn /home/yanwy.weiran//projects/qat_lctp/prd_cia_trans_d
 # import constants
 # import utils
 
-import sys
-from pyspark import SparkConf, SparkContext
-
 import sys, os
+from pyspark import SparkConf, SparkContext
+from pathlib import Path
 
 sys.path.append(os.getcwd())
 
@@ -20,13 +19,11 @@ from pyspark.sql.types import IntegerType, DoubleType, ArrayType, StringType, Da
 import time
 import subprocess
 
+project_root = Path(__file__).resolve().parent.parent.parent
 # import modules.constants as constants
-sys.path.append("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.append("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.append(str(project_root))
 from app.configuration.config import CiaTransDetailConfig
-from app.transformer import utils
-sys.path.remove("/home/ye.lu/projects/prd_cia_trans_detail/")
-sys.path.remove("/home/ye.lu/airflow/dags/prd_cia_trans_detail/")
+sys.path.remove(str(project_root))
 ### For QAT
 # sys.path.append("/home/yanwy.weiran/projects/qat_lctp/prd_cia_trans_detail/")
 # sys.path.append("/home/yanwy.weiran/airflow/dags/prd_cia_trans_detail/")
@@ -89,7 +86,7 @@ if __name__ == '__main__':
     hc.setConf("spark.sql.parquet.writeLegacyFormat", "true")
     hc.setConf("spark.sql.broadcastTimeout", "36000")
 
-    constants = CiaTransDetailConfig()
+    constants = CiaTransDetailConfig(env=env_code)
 
     dbname, tblname = constants.TRANSACTION_DETAIL[env_code].lower().split('.')
 
@@ -107,9 +104,9 @@ if __name__ == '__main__':
     print(tblname)
     print(suffix)
 
-    hc.sql("""drop table if exists bw_customer_analytics_preprod.{tbl}{suf}""".format(tbl=tblname, suf=suffix))
+    hc.sql("""drop table if exists {db}.{tbl}{suf}""".format(db=dbname, tbl=tblname, suf=suffix))
 
-    (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS bw_customer_analytics_preprod.{tbl}{suf}
+    (hc.sql("""CREATE EXTERNAL TABLE IF NOT EXISTS {db}.{tbl}{suf}
                     (
                       banner string,
                       store_num string,
@@ -173,11 +170,10 @@ if __name__ == '__main__':
                       p_trans_dateid string)
                     STORED AS PARQUET
                     LOCATION
-                      'hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/{tbl}{suf}'
+                      '{path}{tbl}{suf}'
                     TBLPROPERTIES ('external.table.purge'='false')
 
-                      """.format(
-        tbl=tblname, suf=suffix)))
+                      """.format(path=constants.HDFS_PATH[env_code], db=dbname, tbl=tblname.lower(), suf=suffix)))
 
     hc.sql('''MSCK REPAIR TABLE {tbl}{suffix}'''.format(tbl=constants.TRANSACTION_DETAIL[env_code], suffix=suffix))
 

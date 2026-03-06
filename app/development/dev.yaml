@@ -1,0 +1,125 @@
+# this is the YAML file for development environment configuration
+# these will be the default settings when running in dev mode
+# please change the settings accordingly, otherwise please maunally orverride them when executing each scripts
+env:
+  dev: 
+    prefix: hz  # your initials or any other unique identifier
+    feature_change: parameterization  # feature name for your changes
+    run_wait_time: 20 # in seconds
+    delete_wait_time: 120  # in seconds
+  prd:
+    prefix: ~
+    feature_change: ~
+  qat:
+    prefix: ~
+    feature_change: ~
+database:
+  staging: &staging bw_customer_analytics2
+  preprod: &preprod bw_customer_analytics_preprod
+window:
+  # Define date ranges here
+  start_date:
+#    dashed: &start_date_dashed 2025-04-01
+#    timestamp: &start_date_timestamp 20250401000000
+    dashed: &start_date_dashed 2025-04-01
+    timestamp: &start_date_timestamp 20250401000000
+  end_date:
+    dashed: &end_date_dashed 2026-02-28
+    timestamp: &end_date_timestamp 20260228000000
+
+# Here are all the parameters used for each script
+# Use YAML anchors and aliases to reduce repetition
+params:
+  # Common parameter sets
+  common_hql_dates: &common_hql_dates
+    BW: *staging
+    LAST_BATCH_DT: *start_date_dashed
+    NEW_BATCH_DT: *end_date_dashed
+  common_hql_ts: &common_hql_ts
+    BW: *staging
+    BATCH_START_TS: *start_date_timestamp
+    NEW_BATCH_TS: *end_date_timestamp
+  common_hql_start_end: &common_hql_start_end
+    BW: *staging
+    START_DT: *start_date_dashed
+    END_DT: *end_date_dashed
+  common_py_params: &common_py_params
+    - "O"
+    - *start_date_timestamp
+    - 50
+    - 350
+
+  # Assign parameter sets to scripts
+  step_1a_ctr_pos_setup.hql: *common_hql_dates
+  step_1c_fgl_css_setup.hql: *common_hql_dates
+  step_1d_mks_setup.hql: *common_hql_dates
+  step_1e_fglf_setup.hql: *common_hql_ts
+  step_1f_ctp_pos_setup.hql: *common_hql_ts
+  step_1g_ctp_rebrand_pos_setup.hql: *common_hql_ts
+  step_2a_ctfs_summary.py:
+    - *start_date_timestamp
+    - "False"
+    - 35
+    - 250
+  step_2b_ctfs_stg_md5.hql:
+    BW: *staging
+  step_3a_ctr_pos_stg.hql: *common_hql_start_end
+  step_3c_fgl_css_pos_stg.hql: *common_hql_dates
+  step_3d_mks_pos_stg.hql: *common_hql_start_end
+  step_3e_fglf_pos_stg.hql: *common_hql_start_end
+  step_3f_ctp_pos_stg.hql: *common_hql_start_end
+  step_4a_ctr_prdt_issuance.py: *common_py_params
+  step_4bc_fgl_prdt_issuance.py: *common_py_params
+  step_4d_mks_prdt_issuance.py: *common_py_params
+  step_4e_fglf_prdt_issuance.py: *common_py_params
+  step_4f_ctp_prdt_issuance.py: *common_py_params
+  step_4g_ctp_rb_prdt_issuance.py: *common_py_params
+  step4_precursor.py:
+    - *start_date_timestamp
+  step_5_create_final_table.py: *common_py_params
+
+# sample commands to run each script in prd environment
+########################################################
+# step_1a_ctr_pos_setup
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_1a_ctr_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2025-12-15 --hivevar NEW_BATCH_DT=2026-01-19 --hivevar ENV=prd
+# step_1c_fgl_css_setup
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_1c_fgl_css_setup.hql --hivevar \'BW=bw_customer_analytics2\' --hivevar LAST_BATCH_DT=\'2025-12-15\' --hivevar NEW_BATCH_DT=\'2026-01-19\' --hivevar ENV=prd
+# step_1d_mks_setup
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_1d_mks_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar LAST_BATCH_DT=2025-12-15 --hivevar NEW_BATCH_DT=2026-01-19 --hivevar ENV=prd
+# step_1e_fglf_setup
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_1e_fglf_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20251215000000 --hivevar NEW_BATCH_TS=20260119000000 --hivevar ENV=prd
+# step_1f_ctp_pos_setup
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_1f_ctp_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20251215000000 --hivevar NEW_BATCH_TS=20260119000000 --hivevar ENV=prd
+# step_1g_ctp_rebrand_pos_setup
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_1g_ctp_rebrand_pos_setup.hql --hivevar "BW=bw_customer_analytics2" --hivevar BATCH_START_TS=20251215000000 --hivevar NEW_BATCH_TS=20260119000000 --hivevar ENV=prd
+# step_2a_ctfs_summary
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_2a_ctfs_summary.py 20251215000000 False 35 250 prd
+# step_2b_ctfs_stg_md5
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_2b_ctfs_stg_md5.hql --hivevar "BW=bw_customer_analytics2" --hivevar ENV=prd
+# step_3a_ctr_pos_stg
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_3a_ctr_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2025-12-15 --hivevar END_DT=2026-01-19 --hivevar ENV=prd
+# step_3c_fgl_css_pos_stg
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_3c_fgl_css_pos_stg.hql --hivevar \'BW=bw_customer_analytics2\' --hivevar LAST_BATCH_DT=\'2025-12-15\' --hivevar NEW_BATCH_DT=\'2026-01-19\' --hivevar ENV=prd
+# step_3d_mks_pos_stg
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_3d_mks_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2025-12-15 --hivevar END_DT=2026-01-19 --hivevar ENV=prd
+# step_3e_fglf_pos_stg
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_3e_fglf_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2025-12-15 --hivevar END_DT=2026-01-19 --hivevar ENV=prd
+# step_3f_ctp_pos_stg
+# beeline -f /home/ye.lu/projects/prd_cia_trans_detail/app/services/step_3f_ctp_pos_stg.hql --hivevar "BW=bw_customer_analytics2" --hivevar START_DT=2025-12-15 --hivevar END_DT=2026-01-19 --hivevar ENV=prd
+# step step_4a_ctr_prdt_issuance
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_4a_ctr_prdt_issuance.py O 20251215000000 50 350 prd
+# step step_4bc_fgl_prdt_issuance
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_4bc_fgl_prdt_issuance.py O 20251215000000 50 350 prd
+# step_4d_mks_prdt_issuance
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_4d_mks_prdt_issuance.py O 20251215000000 50 350 prd
+# step_4e_fglf_prdt_issuance
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_4e_fglf_prdt_issuance.py O 20251215000000 50 350 prd
+# step_4f_ctp_prdt_issuance
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_4f_ctp_prdt_issuance.py O 20251215000000 50 350 prd
+# step_4g_ctp_rb_prdt_issuance
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_4g_ctp_rb_prdt_issuance.py O 20251215000000 50 350 prd
+# step4_precursor
+# spark-submit --master yarn /home/ye.lu/projects/qat_lctp/prd_cia_trans_detail/app/extractor/step4_precursor.py 20251215000000 prd
+# step_5_create_final_table
+# spark-submit --master yarn /home/ye.lu/projects/prd_cia_trans_detail/app/extractor/step_5_create_final_table.py O 20251214000000 50 350 prd
+########################################################

@@ -15,7 +15,8 @@ with
     FROM
         suncor_pos_encrypted_raw.bt9000_card_details c
     WHERE partition_batch_ts >= ${BATCH_START_TS} AND
-        Transaction_Card_Details_TriangleStoreNumber is not NULL
+        Transaction_Card_Details_TriangleStoreNumber is not NULL AND
+        Transaction_Card_Details_TriangleStoreNumber <> "25305"
     ORDER BY
         station_id_nw
     )
@@ -76,7 +77,7 @@ with
                 Transaction_Trans_Time_HHMMSS as transaction_time,
                 Shift_Number as shift_number,
                 'CTP' as p_banner,
-                substr(Transaction_BT_Local_Trans_Date,1,6) as p_trans_monthid,
+                substr(cast(Transaction_Trans_Date as string),1,6) as p_trans_monthid,
                 Transaction_S_18_Description_Cash_Off as cash_off,
                 Transaction_S_18_Description_Gas_Coupon as  gas_coupon,
                 Transaction_S_18_Description_Gift_Certificate as gift_certificate,

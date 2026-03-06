@@ -58,6 +58,7 @@ ipython_config.py
 *.log
 log/
 logs/
+!app/deployment/lctp_*/*.log
 
 #########################
 # Editor/IDE/OS files   #
