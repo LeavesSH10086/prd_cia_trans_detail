@@ -11,7 +11,7 @@ tables:
   # Source table containing backfilled data
   source_table: bw_customer_analytics2.dev_hz_rebrand_ctp_backfill_20250401_cia_transaction_detail
   # Backup table (must not exist or must be empty)
-  backup_table: bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260306
+  backup_table: bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260228
 
 # Date format: yyyymmdd
 # NOTE: If start_date ends with "01", the process uses month-level filtering 
@@ -19,7 +19,7 @@ tables:
 # Otherwise, uses day-level filtering and backfill.
 window:
   start_date: 20250401
-  end_date: 20260306
+  end_date: 20260228
 
 # Banner to backfill: [CTR, FGL, MRK, FGLF, CTP]
 banner: [CTP]

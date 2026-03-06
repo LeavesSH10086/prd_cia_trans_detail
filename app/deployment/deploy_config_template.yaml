@@ -1,19 +1,25 @@
-# 1. create a new `lctp_yyyymmdd` release folder under deployment
+# 1. Create a new `lctp_yyyymmdd` release folder under deployment
 # 2. Add and complete `deploy_config.yaml` using this template
 # 3. Add and complete `lctp_yyyymmdd.sh` bash script
 
-# write this release's name. e.g. lctp_yyyymmdd
+# Release name (e.g., lctp_yyyymmdd)
 release: ~
+
 tables:
-  # Should always be LCTP Detail table
+  # Target table (should always be LCTP Detail table)
   target_table: ~
-  # The table that has the backfilled data
+  # Source table containing backfilled data
   source_table: ~
-  # Make sure backup table does not exist /  is empty
+  # Backup table (must not exist or must be empty)
   backup_table: ~
-# date format: yyyymmdd
+
+# Date format: yyyymmdd
+# NOTE: If start_date ends with "01", the process uses month-level filtering
+# and backfill (ignores end_date and deletes the entire month).
+# Otherwise, uses day-level filtering and backfill.
 window:
   start_date: ~
   end_date: ~
-# enter the banner to be backfilled: [CTR, FGL, MRK, FGLF, CTP]
-banner: ~
+
+# Banner to backfill: [CTR, FGL, MRK, FGLF, CTP]
+banner: []
