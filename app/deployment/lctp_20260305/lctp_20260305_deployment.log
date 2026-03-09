@@ -1,0 +1,144 @@
+2026-03-09 20:49:00,367 | INFO | ====================================================================================================
+2026-03-09 20:49:00,367 | INFO | Deployment started at 2026-03-09T20:48:37.239482
+2026-03-09 20:49:00,368 | INFO | Target table HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail
+2026-03-09 20:49:00,368 | INFO | Target table: bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 20:49:00,368 | INFO | Source table: bw_customer_analytics2.dev_hz_rebrand_ctp_backfill_20250401_cia_transaction_detail
+2026-03-09 20:49:00,368 | INFO | Backup table: bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260228
+2026-03-09 20:49:00,368 | INFO | Filter: p_banner IN ('CTP') AND p_trans_monthid BETWEEN '202504' AND '202602'
+2026-03-09 20:49:00,369 | INFO | Dry run: False
+2026-03-09 20:50:09,010 | INFO | Table existence checks passed
+2026-03-09 20:50:09,408 | INFO | Schema validation passed
+2026-03-09 20:50:09,409 | INFO | Fetching partition counts for bw_customer_analytics2.dev_hz_rebrand_ctp_backfill_20250401_cia_transaction_detail
+2026-03-09 20:50:33,907 | INFO | Partition counts fetched in 24.50 seconds: 11 partitions
+2026-03-09 20:50:33,907 | INFO | Source partition details:
+2026-03-09 20:50:33,908 | INFO | Banner     Month      Record Count
+2026-03-09 20:50:33,908 | INFO | --------------------------------
+2026-03-09 20:50:33,908 | INFO | CTP        202504     5890065   
+2026-03-09 20:50:33,908 | INFO | CTP        202505     6372526   
+2026-03-09 20:50:33,908 | INFO | CTP        202506     6416684   
+2026-03-09 20:50:33,908 | INFO | CTP        202507     6809420   
+2026-03-09 20:50:33,909 | INFO | CTP        202508     6809325   
+2026-03-09 20:50:33,909 | INFO | CTP        202509     6067703   
+2026-03-09 20:50:33,909 | INFO | CTP        202510     6142195   
+2026-03-09 20:50:33,909 | INFO | CTP        202511     5702756   
+2026-03-09 20:50:33,909 | INFO | CTP        202512     6053736   
+2026-03-09 20:50:33,909 | INFO | CTP        202601     5498270   
+2026-03-09 20:50:33,909 | INFO | CTP        202602     4837573   
+2026-03-09 20:50:33,910 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 20:52:28,231 | INFO | Partition counts fetched in 114.32 seconds: 11 partitions
+2026-03-09 20:52:28,231 | INFO | Target before delete partition details:
+2026-03-09 20:52:28,232 | INFO | Banner     Month      Record Count
+2026-03-09 20:52:28,232 | INFO | --------------------------------
+2026-03-09 20:52:28,232 | INFO | CTP        202504     5859140   
+2026-03-09 20:52:28,232 | INFO | CTP        202505     5956375   
+2026-03-09 20:52:28,232 | INFO | CTP        202506     5580278   
+2026-03-09 20:52:28,232 | INFO | CTP        202507     5572273   
+2026-03-09 20:52:28,232 | INFO | CTP        202508     5219662   
+2026-03-09 20:52:28,232 | INFO | CTP        202509     4526756   
+2026-03-09 20:52:28,232 | INFO | CTP        202510     5272247   
+2026-03-09 20:52:28,232 | INFO | CTP        202511     5702267   
+2026-03-09 20:52:28,232 | INFO | CTP        202512     6053064   
+2026-03-09 20:52:28,233 | INFO | CTP        202601     5497743   
+2026-03-09 20:52:28,233 | INFO | CTP        202602     5189378   
+2026-03-09 20:52:28,728 | INFO | Backup before append partition details:
+2026-03-09 20:52:28,728 | INFO | Banner     Month      Record Count
+2026-03-09 20:52:28,728 | INFO | --------------------------------
+2026-03-09 20:52:28,728 | INFO | CTP        202504     0         
+2026-03-09 20:52:28,729 | INFO | CTP        202505     0         
+2026-03-09 20:52:28,729 | INFO | CTP        202506     0         
+2026-03-09 20:52:28,729 | INFO | CTP        202507     0         
+2026-03-09 20:52:28,729 | INFO | CTP        202508     0         
+2026-03-09 20:52:28,729 | INFO | CTP        202509     0         
+2026-03-09 20:52:28,729 | INFO | CTP        202510     0         
+2026-03-09 20:52:28,729 | INFO | CTP        202511     0         
+2026-03-09 20:52:28,730 | INFO | CTP        202512     0         
+2026-03-09 20:52:28,730 | INFO | CTP        202601     0         
+2026-03-09 20:52:28,730 | INFO | CTP        202602     0         
+2026-03-09 20:52:28,730 | INFO | Starting backup of bw_customer_analytics_preprod.prd_cia_transaction_detail to bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260228
+2026-03-09 20:52:28,730 | INFO | Executing SQL: CREATE TABLE IF NOT EXISTS bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260228 LIKE bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 20:52:29,108 | INFO | SQL execution completed in 0.38 seconds
+2026-03-09 20:52:29,109 | INFO | Executing SQL: INSERT INTO bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260228 		SELECT * FROM bw_customer_analytics_preprod.prd_cia_transaction_detail 		WHERE p_banner IN ('CTP') AND p_trans_monthid BETWEEN '202504' AND '202602'
+2026-03-09 21:00:53,215 | INFO | SQL execution completed in 504.11 seconds
+2026-03-09 21:00:53,215 | INFO | Backup completed
+2026-03-09 21:00:53,215 | INFO | Fetching partition counts for bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_20250401_20260228
+2026-03-09 21:01:29,867 | INFO | Partition counts fetched in 36.65 seconds: 11 partitions
+2026-03-09 21:01:29,868 | INFO | Backup after append partition details:
+2026-03-09 21:01:29,868 | INFO | Banner     Month      Record Count
+2026-03-09 21:01:29,868 | INFO | --------------------------------
+2026-03-09 21:01:29,868 | INFO | CTP        202504     5859140   
+2026-03-09 21:01:29,868 | INFO | CTP        202505     5956375   
+2026-03-09 21:01:29,868 | INFO | CTP        202506     5580278   
+2026-03-09 21:01:29,868 | INFO | CTP        202507     5572273   
+2026-03-09 21:01:29,868 | INFO | CTP        202508     5219662   
+2026-03-09 21:01:29,868 | INFO | CTP        202509     4526756   
+2026-03-09 21:01:29,868 | INFO | CTP        202510     5272247   
+2026-03-09 21:01:29,868 | INFO | CTP        202511     5702267   
+2026-03-09 21:01:29,868 | INFO | CTP        202512     6053064   
+2026-03-09 21:01:29,868 | INFO | CTP        202601     5497743   
+2026-03-09 21:01:29,868 | INFO | CTP        202602     5189378   
+2026-03-09 21:01:29,868 | INFO | Backup rows appended partition details:
+2026-03-09 21:01:29,868 | INFO | Banner     Month      Record Count
+2026-03-09 21:01:29,868 | INFO | --------------------------------
+2026-03-09 21:01:29,868 | INFO | CTP        202504     5859140   
+2026-03-09 21:01:29,868 | INFO | CTP        202505     5956375   
+2026-03-09 21:01:29,869 | INFO | CTP        202506     5580278   
+2026-03-09 21:01:29,869 | INFO | CTP        202507     5572273   
+2026-03-09 21:01:29,869 | INFO | CTP        202508     5219662   
+2026-03-09 21:01:29,869 | INFO | CTP        202509     4526756   
+2026-03-09 21:01:29,869 | INFO | CTP        202510     5272247   
+2026-03-09 21:01:29,869 | INFO | CTP        202511     5702267   
+2026-03-09 21:01:29,869 | INFO | CTP        202512     6053064   
+2026-03-09 21:01:29,869 | INFO | CTP        202601     5497743   
+2026-03-09 21:01:29,869 | INFO | CTP        202602     5189378   
+2026-03-09 21:01:29,869 | INFO | Starting delete from bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 21:01:29,869 | INFO | Expanded banners: ['CTP'] -> ['CTP']
+2026-03-09 21:01:29,871 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202504
+2026-03-09 21:01:32,911 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202504
+2026-03-09 21:01:32,911 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202505
+2026-03-09 21:01:35,893 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202505
+2026-03-09 21:01:35,893 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202506
+2026-03-09 21:01:39,129 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202506
+2026-03-09 21:01:39,129 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202507
+2026-03-09 21:01:43,693 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202507
+2026-03-09 21:01:43,693 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202508
+2026-03-09 21:01:46,854 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202508
+2026-03-09 21:01:46,855 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202509
+2026-03-09 21:01:49,853 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202509
+2026-03-09 21:01:49,854 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202510
+2026-03-09 21:01:52,955 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202510
+2026-03-09 21:01:52,955 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202511
+2026-03-09 21:01:55,922 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202511
+2026-03-09 21:01:55,923 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202512
+2026-03-09 21:01:59,035 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202512
+2026-03-09 21:01:59,035 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202601
+2026-03-09 21:02:02,176 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202601
+2026-03-09 21:02:02,177 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202602
+2026-03-09 21:02:05,298 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=202602
+2026-03-09 21:02:05,298 | INFO | Delete completed
+2026-03-09 21:02:05,299 | INFO | Updating Hive metastore for table: bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 21:05:26,814 | INFO | Hive metastore updated successfully for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 21:05:26,815 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 21:05:27,907 | INFO | Partition counts fetched in 1.09 seconds: 0 partitions
+2026-03-09 21:05:27,908 | INFO | Target after delete has no partitions matching the filter.
+2026-03-09 21:05:27,908 | INFO | Starting backfill from bw_customer_analytics2.dev_hz_rebrand_ctp_backfill_20250401_cia_transaction_detail to bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 21:05:27,908 | INFO | Executing SQL: INSERT INTO bw_customer_analytics_preprod.prd_cia_transaction_detail 		SELECT * FROM bw_customer_analytics2.dev_hz_rebrand_ctp_backfill_20250401_cia_transaction_detail 		WHERE p_banner IN ('CTP') AND p_trans_monthid BETWEEN '202504' AND '202602'
+2026-03-09 21:08:48,726 | INFO | SQL execution completed in 200.82 seconds
+2026-03-09 21:08:48,726 | INFO | Backfill completed
+2026-03-09 21:08:48,726 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-03-09 21:09:02,792 | INFO | Partition counts fetched in 14.07 seconds: 11 partitions
+2026-03-09 21:09:02,792 | INFO | Target after backfill partition details:
+2026-03-09 21:09:02,792 | INFO | Banner     Month      Record Count
+2026-03-09 21:09:02,792 | INFO | --------------------------------
+2026-03-09 21:09:02,792 | INFO | CTP        202504     5890065   
+2026-03-09 21:09:02,792 | INFO | CTP        202505     6372526   
+2026-03-09 21:09:02,792 | INFO | CTP        202506     6416684   
+2026-03-09 21:09:02,793 | INFO | CTP        202507     6809420   
+2026-03-09 21:09:02,793 | INFO | CTP        202508     6809325   
+2026-03-09 21:09:02,793 | INFO | CTP        202509     6067703   
+2026-03-09 21:09:02,793 | INFO | CTP        202510     6142195   
+2026-03-09 21:09:02,793 | INFO | CTP        202511     5702756   
+2026-03-09 21:09:02,793 | INFO | CTP        202512     6053736   
+2026-03-09 21:09:02,793 | INFO | CTP        202601     5498270   
+2026-03-09 21:09:02,793 | INFO | CTP        202602     4837573   
+2026-03-09 21:09:02,793 | INFO | ====================================================================================================
+2026-03-09 21:09:02,793 | INFO | Deployment completed successfully at 2026-03-09T21:09:02.793750 (duration: 1225.55 seconds)
