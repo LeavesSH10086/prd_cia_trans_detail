@@ -671,9 +671,7 @@ class BuildTransactionSku:
                             distinct 
                             store_num, store_name, state_province as store_province, city as store_city,
                             store_status, postal_code as store_postal_code, FSA as store_fsa, 
-                            case 
-                                when sbu_cd = 'CTR' and store_num in ('6083', '6084', '6085', '6086', '6997') then 'PHL'
-                                else banner_cd end as banner,
+                            banner_cd as banner,
                             ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status) as rownumber
                             from 
                             bw_customer_analytics_preprod.prd_store_lookup
@@ -681,10 +679,7 @@ class BuildTransactionSku:
                                 sbu_cd = 'FGL' and 
                                 banner_cd in ('SPC', 'ATM', 'PHL') 
                                 )
-                                or (
-                                sbu_cd = 'CTR' and
-                                store_num in ('6083', '6084', '6085', '6086', '6997')
-                                )
+                                or (sbu_cd = 'CTR' and banner_cd = 'PHL')
                             )
                         as a 
                         left join 
