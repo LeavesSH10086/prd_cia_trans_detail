@@ -309,7 +309,16 @@ class BuildTransactionSku:
         cat = tier.filter(col('product_level') == lit('CATEGORY'))
         # sbc = tier.filter(col('product_level') == lit('SUBCATEGORY'))
         # fl = tier.filter(col('product_level') == lit('FINELINE'))
-        sku = tier.filter(col('product_level') == lit('SKU'))
+        sku = (
+            tier.filter(col('product_level') == lit('SKU'))
+            .withColumn(
+                'keyvalue',
+                coalesce(
+                    split(col('keyvalue'), '_')[1], col('keyvalue'),
+                    col('keyvalue')
+                ).cast(IntegerType())
+            )
+        )
 
         col_lst = ["banner",
                    "bonuscode",
@@ -1151,7 +1160,7 @@ class BuildTransactionSku:
         pos.cache()
         pos.count()
 
-        # pos.filter(col('lms_transaction_id') == lit('SPC4238010320190101000003129')).show(10, False)
+        w = Window.partitionBy('lms_transaction_id', 'transaction_date', 'bonuscode','cardnumber')
 
         product_issuance = (pos.join(lms_product, # lms_product contains all product specific lm transaction detail data at bonus_code X product level
                                          [pos['lms_transaction_id'] == lms_product['originating_transnumber'],
@@ -1159,6 +1168,13 @@ class BuildTransactionSku:
                                           #pos['transaction_date'] == lms_product['transaction_date']],
                                          'inner')
                         .drop(lms_product['transaction_date'])
+                        .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
+                        .withColumn('earned_weight',
+                                    when(
+                                        lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue') > lit(0),
+                                        (pos['sales'] / lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue'))
+                                    ).otherwise(pos['sales'] / sum(pos['sales']).over(w))
+                                    )
                         .withColumn('product_bonuscode_detail_updated',
                             create_map(lit('bonuscode'),
                                            lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
@@ -1166,7 +1182,7 @@ class BuildTransactionSku:
                                            round(
                                                    (lms_product['product_bonuscode_detail_exploded'].getItem( 'loyaltycurrency_earned')
                                                     *
-                                                   (pos['sales'] / lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue'))
+                                                   col('earned_weight')
                                                 ), 4),
                                        lit('description'),
                                            lms_product['product_bonuscode_detail_exploded'].getItem('description')

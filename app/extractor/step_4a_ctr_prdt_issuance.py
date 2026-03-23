@@ -550,6 +550,12 @@ class BuildTransactionSku:
         sbc = ctr_tier.filter(col('product_level') == lit('SUBCATEGORY'))
         fl = ctr_tier.filter(col('product_level') == lit('FINELINE'))
         sku = (ctr_bonus.filter(col('keycode') == lit('Line Item Sku'))
+                .withColumn(
+                    'keyvalue_int',
+                    coalesce(
+                        split(col('keyvalue'), '_')[1], col('keyvalue')
+                    ).cast(IntegerType())
+                )
                .withColumn('keyvalue_int', col('keyvalue').cast(IntegerType()))
                .withColumn('product_level', lit('SKU'))
                )
@@ -1177,6 +1183,7 @@ class BuildTransactionSku:
 
         ctr.cache()
         # print('ctr:', ctr.count())  # 1,449,390,778
+        w = Window.partitionBy('lms_transaction_id', 'transaction_date', 'bonuscode','cardnumber')
 
         ctr_product_issuance = (ctr.join(lms_product,
                                          [ctr['lms_transaction_id'] == lms_product['originating_transnumber'],
@@ -1187,6 +1194,13 @@ class BuildTransactionSku:
                                          'inner')
             .drop(lms_product['product_number'])
             .drop(lms_product['transaction_date'])
+            .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
+            .withColumn('earned_weight',
+                        when(
+                            lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue') > lit(0),
+                            (ctr['sales'] / lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue'))
+                        ).otherwise(ctr['sales'] / sum(ctr['sales']).over(w))
+                        )
             .withColumn('product_bonuscode_detail_updated',
                         create_map(lit('bonuscode'),
                                    lms_product['product_bonuscode_detail_exploded'].getItem(
@@ -1197,9 +1211,7 @@ class BuildTransactionSku:
                                        (lms_product['product_bonuscode_detail_exploded'].getItem(
                                            'loyaltycurrency_earned')
                                         *
-                                        (ctr['sales'] / lms_product[
-                                            'product_bonuscode_detail_exploded'].getItem(
-                                            'earnedonvalue'))
+                                        (col('earned_weight'))
                                         # earnedonvalue is the total sales amount in the basket that's contributing the issuance of the bonus code (source : lms_point_detail)
                                         ), 4).cast(StringType()),
                                    lit('description'),
