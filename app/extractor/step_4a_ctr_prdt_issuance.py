@@ -1256,7 +1256,7 @@ if __name__ == '__main__':
     conf.set("spark.hadoop.mapreduce.input.fileinputformat.input.dir.recursive", True)
     # conf.set("spark.dynamicAllocation.enabled", False)
 
-    conf.set("spark.executor.memory", "10g")
+    conf.set("spark.executor.memory", "30g")
     # conf.set("spark.executor.instances", 20)
     conf.set("spark.driver.memory", "25g")
     conf.set("spark.executor.cores", 4)
