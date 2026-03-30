@@ -41,6 +41,17 @@ class BuildNotEarnStagingTbl:
         acct_dim = self.get_lms_account_dim()
         self.account_dim = acct_dim
 
+        self.rebrand_sites = [
+            '30750', '30740', '30625', '30513', '30643', '30520', '30782', '30662', '30519', '30511', '30543', '30528',
+            '30613', '30578', '30670', '30596', '30576', '30696', '30517', '30773', '30584', '30501', '30594', '30593',
+            '30581', '30506', '30533', '30738', '30582', '30680', '30603', '30579', '30777', '30516', '30684', '30747',
+            '30678', '30585', '30606', '30681', '30673', '30744', '30784', '30648', '30748', '30661', '30539', '30770',
+            '30694', '30595', '30524', '30688', '30588', '30682', '30577', '30623', '30526', '30677', '30664', '30580',
+            '30633'
+        ]
+
+        self.rebrand_sites_str = ",".join(f"'{site}'" for site in self.rebrand_sites)
+
     def get_lms_account_dim(self):
         w = Window.partitionBy('cardnumber').orderBy(col('account_dt').desc())
 
@@ -69,8 +80,15 @@ class BuildNotEarnStagingTbl:
             select distinct
                 lms_txn_cardnumber as lms_txn_cardnumber, 
                 lms_txn_final_trans_num as lms_txn_final_trans_num,
-                lms_txn_transactiontype as lms_txn_transactiontype,
-                lms_txn_banner as lms_txn_banner 
+                lms_txn_banner as lms_txn_banner,
+                case 
+                    when transactiontype = 'Purchase' and array_contains(c1, 'Exchange') then 'Exchange'
+                    when transactiontype = 'Purchase' and array_contains(c1, 'Return') then 'Return'
+                    when transactiontype = 'Purchase' and array_contains(c1, 'Reversal') then 'Reversal'
+                    when transactiontype like '%Redeem%' and array_contains(c1, 'Exchange') then 'Exchange'
+                    when transactiontype like '%Redeem%' and array_contains(c1, 'Return') then 'Return'
+                    when transactiontype like '%Redeem%' and array_contains(c1, 'Reversal') then 'Reversal'
+                else transactiontype end as lms_txn_transactiontype
             from (
                 select distinct 
                     cardnumber as lms_txn_cardnumber,
@@ -79,12 +97,14 @@ class BuildNotEarnStagingTbl:
                         when originating_transnumber like '%CNL%' then transnumber
                         else originating_transnumber
                     end as lms_txn_final_trans_num,
-                    transactiontype as lms_txn_transactiontype,
-                    banner as lms_txn_banner
+                    transactiontype,
+                    banner as lms_txn_banner,
+                    collect_set(transactiontype) over (partition by originating_transnumber)  as c1
                 from epsilon_lms_encrypted_raw.lms_transaction_summary
                 where partition_batch_ts > {last_batch_ts} 
                   and partition_batch_ts <= {new_batch_ts}
                   and record_type = 2
+                  and (banner in ('CTR','CTP','ATM','SPC', 'MRK', 'HUS','HOC', 'ATF', 'SEF', 'SRF', 'PTY', 'PHL') OR (banner = 'CIR' and storeid in ({rebrand_sites})) )                   
             ) lms_txn
             left join (
                 select distinct
@@ -100,10 +120,12 @@ class BuildNotEarnStagingTbl:
                 where partition_batch_ts > {last_batch_ts}
                   and partition_batch_ts <= {new_batch_ts}
                   and record_type = 2
+                  and (banner in ('CTR','CTP','ATM','SPC', 'MRK', 'HUS','HOC', 'ATF', 'SEF', 'SRF', 'PTY', 'PHL') OR (banner = 'CIR' and storeid in ({rebrand_sites})) ) 
             ) lms_point
             on lms_txn.lms_txn_final_trans_num = lms_point.lms_point_final_trans_num
             where lms_point.lms_point_cardnumber is null
-        """.format(last_batch_ts=self.last_batch_ts, new_batch_ts=self.new_batch_ts)))
+        """.format(last_batch_ts=self.last_batch_ts, new_batch_ts=self.new_batch_ts,
+                   rebrand_sites=self.rebrand_sites_str)))
 
         not_earn_lms_txn = (not_earn_lms_txn_tmp.join(lms_account,
                                                       [not_earn_lms_txn_tmp['lms_txn_cardnumber'] == lms_account[
@@ -168,7 +190,7 @@ if __name__ == '__main__':
 
     # delete table before populating so we only keep a fresh copy per run
     print(f"DROPPING TABLE {dbname}.{tblname}")
-    hc.sql(f"""DROP TABLE IF EXISTS bw_customer_analytics2.{tblname}""")
+    hc.sql(f"""DROP TABLE IF EXISTS {dbname}.{tblname}""")
     tbl_path = f'hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tblname}'
     subprocess.call(["hdfs", "dfs", "-rm", "-r", tbl_path])
 
@@ -177,7 +199,7 @@ if __name__ == '__main__':
     (not_earn_lms_txn
      .sortWithinPartitions('txn_banner')
      .write
-     .saveAsTable(f'bw_customer_analytics2.{tblname}',
+     .saveAsTable(f'{dbname}.{tblname}',
                   format='parquet',
                   mode='overwrite',
                   path=f'hdfs://prd/business_workspace/encrypted/customer_analytics2/database/{tblname}')
@@ -186,6 +208,3 @@ if __name__ == '__main__':
     print("--- %s seconds before sc.stop()---" % (time.time() - start_time))
     print("Succesfully loaded not_earn_lms_txn tbl")
     sc.stop()
-
-
-
