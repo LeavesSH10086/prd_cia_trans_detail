@@ -1183,7 +1183,7 @@ class BuildTransactionSku:
 
         ctr.cache()
         # print('ctr:', ctr.count())  # 1,449,390,778
-        w = Window.partitionBy('lms_transaction_id', 'transaction_date', 'bonuscode','cardnumber')
+        w = Window.partitionBy('lms_transaction_id', 'bonuscode', 'cardnumber')
 
         ctr_product_issuance = (ctr.join(lms_product,
                                          [ctr['lms_transaction_id'] == lms_product['originating_transnumber'],
@@ -1197,10 +1197,8 @@ class BuildTransactionSku:
             .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
             .withColumn('earned_weight',
                         when(
-                            lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue') > lit(0),
-                            (ctr['sales'] / lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue'))
-                        ).otherwise(ctr['sales'] / sum(ctr['sales']).over(w))
-                        )
+                            ctr['exchange_flag'] == False, round(ctr['sales'] / sum(ctr['sales']).over(w), 6)
+                        ).otherwise(round(ctr['exchange_sales'] / sum(ctr['exchange_sales']).over(w), 6)))
             .withColumn('product_bonuscode_detail_updated',
                         create_map(lit('bonuscode'),
                                    lms_product['product_bonuscode_detail_exploded'].getItem(

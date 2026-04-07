@@ -1120,6 +1120,8 @@ class BuildTransactionSku:
                     'cost',
                     'transaction_unit_price_amt',
                     'lms_transaction_id',
+                    'exchange_flag',
+                    'exchange_sales',
                     'banner',
                     'p_banner',
                     'store_name',
@@ -1160,7 +1162,7 @@ class BuildTransactionSku:
         pos.cache()
         pos.count()
 
-        w = Window.partitionBy('lms_transaction_id', 'transaction_date', 'bonuscode','cardnumber')
+        w = Window.partitionBy('lms_transaction_id', 'bonuscode','cardnumber')
 
         product_issuance = (pos.join(lms_product, # lms_product contains all product specific lm transaction detail data at bonus_code X product level
                                          [pos['lms_transaction_id'] == lms_product['originating_transnumber'],
@@ -1171,10 +1173,8 @@ class BuildTransactionSku:
                         .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
                         .withColumn('earned_weight',
                                     when(
-                                        lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue') > lit(0),
-                                        (pos['sales'] / lms_product['product_bonuscode_detail_exploded'].getItem('earnedonvalue'))
-                                    ).otherwise(pos['sales'] / sum(pos['sales']).over(w))
-                                    )
+                                        pos['exchange_flag'] == False, round(pos['sales'] / sum(pos['sales']).over(w), 6)
+                                    ).otherwise(round(pos['exchange_sales'] / sum(pos['exchange_sales']).over(w), 6)))
                         .withColumn('product_bonuscode_detail_updated',
                             create_map(lit('bonuscode'),
                                            lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
