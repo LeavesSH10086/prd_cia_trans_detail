@@ -1167,7 +1167,7 @@ class BuildTransactionSku:
                    .select(ctr_cols)
                    )  # ctr pos detail joined with store dim joined with product dim
             return ctr
-        if last_batch_ts <= EPSILON_HIERARCHY_CHANGE_DATE:
+        if self.last_batch_dt <= EPSILON_HIERARCHY_CHANGE_DATE:
             # If there is hierarchy change in refresh window. Join to the correct hierarchy based on the transaction_date
             ctr_pre_hierarchy_change = ctr_detail.filter(col('transaction_date') <= lit(EPSILON_HIERARCHY_CHANGE_DATE))
             ctr_post_hierarchy_change = ctr_detail.filter(col('transaction_date') > lit(EPSILON_HIERARCHY_CHANGE_DATE))
