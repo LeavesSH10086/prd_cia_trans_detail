@@ -1620,7 +1620,7 @@ class BuildTransactionSku:
                                               lit('description'), col('description'))
                                    )
                        .select('ctc_join_key', 'originating_transnumber', 'cardnumber', 'upc_prd_num',
-                               'transaction_date',
+                               'transaction_date', 'product_number',
                                'transactiontype', 'product_bonuscode_detail_exploded')
                        )
 
@@ -1790,7 +1790,8 @@ class BuildTransactionSku:
                     'lms_transaction_hash_ctfs']
         # Need to redesign for product divison missing issue like: SPC4280010620220613000005003
         fgl = (fgl
-               .join(fgl_product, fgl['upc_no'] == fgl_product['prd_upc'], 'left')
+               .join(fgl_product, [fgl['upc_no'] == fgl_product['prd_upc'],
+                                   fgl['product_num'] == fgl_product['product_number']], 'left')
                .withColumn('cost', lit(None).cast(DoubleType()))
                .withColumn('deal_num', lit(None).cast(StringType()))
                .withColumn('deal_year', lit(None).cast(StringType()))
@@ -1827,13 +1828,15 @@ class BuildTransactionSku:
         product_issuance = (pos.join(lms_product,
                                      # lms_product contains all product specific lm transaction detail data at bonus_code X product level
                                      [pos['lms_transaction_id'] == lms_product['ctc_join_key'],
-                                      pos['upc_no'] == lms_product['upc_prd_num']],
+                                      pos['upc_no'] == lms_product['upc_prd_num'],
+                                      pos['product_number'] == lms_product['product_number']],
                                      'inner')
         .join(ectm_product,
               [pos['lms_transaction_id'] == ectm_product['originating_lms_transaction_id'],
                pos['upc_no'] == ectm_product['product_num']],
               'left')
         .drop(lms_product['transaction_date'])
+        .drop(lms_product['product_number'])
         .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
         .withColumn('earned_weight',
                     when(
