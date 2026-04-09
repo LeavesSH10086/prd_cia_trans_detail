@@ -1174,7 +1174,11 @@ class BuildTransactionSku:
                         .withColumn('earned_weight',
                                     when(
                                         pos['exchange_flag'] == False, round(pos['sales'] / sum(pos['sales']).over(w), 6)
-                                    ).otherwise(round(pos['exchange_sales'] / sum(pos['exchange_sales']).over(w), 6)))
+                                    ).when(
+                                        (pos['exchange_flag'] == True) & (sum(pos['exchange_sales']).over(w) == lit(0)),
+                                        round(pos['sales'] / sum(pos['sales']).over(w), 6)
+                                    ).otherwise(round(pos['exchange_sales'] / sum(pos['exchange_sales']).over(w), 6))
+                                    )
                         .withColumn('product_bonuscode_detail_updated',
                             create_map(lit('bonuscode'),
                                            lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
