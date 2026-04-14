@@ -135,12 +135,59 @@ def confirm_and_get_tables_to_delete(config, dev_tables, excluded_tables):
     print("Proceeding with deletion...")
     return dev_tobe_deleted
 
-def table_exists(hc, db, table):
+
+def get_all_table_types(hc, full_table_names):
     """
-    Check if a table exists in the given database using HiveContext.
+    Efficiently get types for only the necessary tables via Spark catalog.
+    Filters to only databases that contain tables to be deleted.
+    Returns a dict mapping full_table_name -> 'table' or 'view'.
+    If metadata is unavailable for a table, caller defaults it to 'table'.
     """
-    df = hc.sql(f"SHOW TABLES IN {db}")
-    return df.filter(df.tableName == table).count() > 0
+    object_types = {}
+
+    if not full_table_names:
+        return object_types
+
+    # Extract unique databases and target tables from the delete list.
+    databases = set()
+    table_map = {}  # Map of db -> set of target table names
+
+    for full_table_name in full_table_names:
+        db, table = full_table_name.split('.')
+        databases.add(db)
+        if db not in table_map:
+            table_map[db] = set()
+        table_map[db].add(table)
+
+    # Query Spark catalog only for required databases.
+    spark = hc.sparkSession
+    for db in databases:
+        target_tables = table_map.get(db, set())
+        try:
+            for tbl in spark.catalog.listTables(db):
+                if tbl.name not in target_tables:
+                    continue
+
+                full_name = f"{db}.{tbl.name}".lower()
+                table_type = (tbl.tableType or "").upper()
+                if "VIEW" in table_type:
+                    object_types[full_name] = 'view'
+                else:
+                    object_types[full_name] = 'table'
+        except Exception as e:
+            # If a database cannot be listed, keep going. Missing entries default to 'table'.
+            print(f"Warning: Could not list tables for database {db}: {str(e)[:100]}")
+
+    if object_types:
+        table_count = sum(1 for obj_type in object_types.values() if obj_type == 'table')
+        view_count = len(object_types) - table_count
+        print("\n" + "-"*100)
+        print(
+            f"Successfully fetched types for {len(object_types)} objects from Spark catalog "
+            f"({table_count} tables, {view_count} views)."
+        )
+
+    return object_types
 
 def hdfs_exists(path, tblname):
     """
@@ -152,33 +199,46 @@ def hdfs_exists(path, tblname):
     print(result.stdout)
     return result.returncode == 0
 
-def delete_table(hc, db, table, hdfs_path):
+def delete_table(hc, db, table, hdfs_path, object_types, dry_run=False):
     """
-    Drop table from Hive and delete its HDFS data if present.
+    Drop table or view from Hive and delete its HDFS data if present.
     """
-    skipped = 0
     print('-'*100)
-    if table_exists(hc, db, table):
+    full_table_name = f"{db}.{table}".lower()
+
+    # Default to table when metadata is missing.
+    obj_type = object_types.get(full_table_name, 'table')
+
+    if obj_type == 'view':
+        print(f"Detected VIEW: {db}.{table}")
+        if dry_run:
+            print(f"[DRY RUN] Would drop view {db}.{table}.")
+        else:
+            print(f"Dropping view {db}.{table}...")
+            hc.sql(f"DROP VIEW IF EXISTS {db}.{table}")
+        print(f"Skipping HDFS deletion for view {db}.{table}.")
+        return
+
+    print(f"Detected TABLE: {db}.{table}")
+    if dry_run:
+        print(f"[DRY RUN] Would drop table {db}.{table}.")
+    else:
         print(f"Dropping table {db}.{table}...")
         hc.sql(f"DROP TABLE IF EXISTS {db}.{table}")
-    else:
-        skipped += 1
-        print(f"Table {db}.{table} metadata does not exist. Skipping DROP TABLE.")
 
     if hdfs_exists(hdfs_path, table):
-        print(f"Deleting HDFS data at {hdfs_path}{table}...")
-        cmd = ["hdfs", "dfs", "-rm", "-r", f"{hdfs_path}{table}"]
-        cmd = "source ~/.bashrc;\n" + " ".join(cmd)
-        result = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        print(result.stdout)
+        if dry_run:
+            print(f"[DRY RUN] Would delete HDFS data at {hdfs_path}{table}.")
+        else:
+            print(f"Deleting HDFS data at {hdfs_path}{table}...")
+            cmd = ["hdfs", "dfs", "-rm", "-r", f"{hdfs_path}{table}"]
+            cmd = "source ~/.bashrc;\n" + " ".join(cmd)
+            result = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            print(result.stdout)
     else:
-        skipped += 1
         print(f"HDFS data at {hdfs_path}{table} does not exist. Skipping HDFS deletion.")
 
-    if skipped == 2:
-        print(f"Both metadata and HDFS data for table {db}.{table} do not exist. Nothing to delete.")
-    else:
-        print(f"Table {db}.{table} metadata and its HDFS data have been deleted.")
+    print(f"Finished processing {db}.{table}.")
 
 def print_config(config, mode):
     print("="*100)
@@ -194,6 +254,7 @@ def get_args():
     parser = argparse.ArgumentParser(description="Delete unused dev tables")
     parser.add_argument("--exclude", nargs="*", help="List of tables to exclude from deletion")
     parser.add_argument("--delete", nargs="*", help="List of tables to delete")
+    parser.add_argument("--dry-run", action="store_true", help="Preview actions without dropping metadata or deleting HDFS data")
     args, _ = parser.parse_known_args()
 
     if args.delete == []:
@@ -204,6 +265,7 @@ def get_args():
 def main():
     args = get_args()
     excluded_tables = args.exclude if args.exclude else []
+    dry_run = args.dry_run
     hc = setup_spark()
 
     config_path = DEVELOPMENT_DIR / "dev.yaml"
@@ -224,9 +286,43 @@ def main():
         dev_tables = args.delete
 
     dev_tobe_deleted = confirm_and_get_tables_to_delete(config, dev_tables, excluded_tables)
-    for full_table_name in dev_tobe_deleted:
+
+    if dry_run:
+        print("\n" + "="*100)
+        print("DRY RUN mode enabled: no DROP or HDFS delete commands will be executed.")
+        print("="*100)
+    
+    # Fetch all table types at once (much more efficient than per-table queries)
+    print("\n" + "="*100)
+    print("Fetching object types for all tables (batch query)...")
+    print("="*100)
+    object_types = get_all_table_types(hc, dev_tobe_deleted)
+
+    # Separate views and tables for ordered deletion (drop views first to avoid resolution errors)
+    # Only confirmed views go to views_to_delete; everything else (including tables with no metadata) goes to tables_to_delete
+    views_to_delete = [
+        full_table_name for full_table_name in dev_tobe_deleted
+        if object_types.get(full_table_name.lower(), 'table') == 'view'
+    ]
+    tables_to_delete = [
+        full_table_name for full_table_name in dev_tobe_deleted
+        if full_table_name not in views_to_delete
+    ]
+
+    # Drop views first, then tables
+    print("\n" + "="*100)
+    print("Dropping views...")
+    print("="*100)
+    for full_table_name in views_to_delete:
         dbname, tblname = full_table_name.split('.')
-        delete_table(hc, dbname, tblname, hdfs_path)
+        delete_table(hc, dbname, tblname, hdfs_path, object_types, dry_run=dry_run)
+
+    print("\n" + "="*100)
+    print("Dropping tables...")
+    print("="*100)
+    for full_table_name in tables_to_delete:
+        dbname, tblname = full_table_name.split('.')
+        delete_table(hc, dbname, tblname, hdfs_path, object_types, dry_run=dry_run)
 
 
 if __name__ == '__main__':
