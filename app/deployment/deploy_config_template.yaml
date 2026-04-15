@@ -23,3 +23,18 @@ window:
 
 # Banner to backfill: [CTR, FGL, MRK, FGLF, CTP]
 banner: []
+
+# Deployment mode:
+# - full_backfill: replace full scoped partitions with source rows in scope
+# - record_correction: rebuild scoped partitions by restoring backup rows excluding target_filter,
+#   then append source rows matching source_filter
+mode: full_backfill
+
+# Required only when mode=record_correction
+# target_filter: rows to REMOVE from target (via backup restore using NOT(target_filter))
+# source_filter: rows to ADD from source (via source append using source_filter)
+# Example correction for a single store:
+#   target_filter: "store_num = 6072"
+#   source_filter: "store_num = 6072"
+target_filter: ~
+source_filter: ~
