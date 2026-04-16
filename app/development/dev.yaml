@@ -2,7 +2,7 @@
 # these will be the default settings when running in dev mode
 # please change the settings accordingly, otherwise please maunally orverride them when executing each scripts
 env:
-  dev: 
+  dev:
     prefix: hz  # your initials or any other unique identifier
     feature_change: parameterization  # feature name for your changes
     run_wait_time: 20 # in seconds
@@ -14,18 +14,17 @@ env:
     prefix: ~
     feature_change: ~
 database:
+# For all staging tables, it is hardcoded to use bw_customer_analytics2
   staging: &staging bw_customer_analytics2
   preprod: &preprod bw_customer_analytics_preprod
 window:
   # Define date ranges here
   start_date:
-#    dashed: &start_date_dashed 2025-04-01
-#    timestamp: &start_date_timestamp 20250401000000
-    dashed: &start_date_dashed 2025-04-01
-    timestamp: &start_date_timestamp 20250401000000
+    dashed: &start_date_dashed 2026-01-01
+    timestamp: &start_date_timestamp 20260101000000
   end_date:
-    dashed: &end_date_dashed 2026-02-28
-    timestamp: &end_date_timestamp 20260228000000
+    dashed: &end_date_dashed 2026-04-10
+    timestamp: &end_date_timestamp 20260410000000
 
 # Here are all the parameters used for each script
 # Use YAML anchors and aliases to reduce repetition

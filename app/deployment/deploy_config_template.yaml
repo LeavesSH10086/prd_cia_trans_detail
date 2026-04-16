@@ -28,7 +28,7 @@ banner: []
 # - full_backfill: replace full scoped partitions with source rows in scope
 # - record_correction: rebuild scoped partitions by restoring backup rows excluding target_filter,
 #   then append source rows matching source_filter
-mode: full_backfill
+mode: ~
 
 # Required only when mode=record_correction
 # target_filter: rows to REMOVE from target (via backup restore using NOT(target_filter))
