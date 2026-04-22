@@ -466,7 +466,15 @@ class BuildTransactionSku:
         cat = tier.filter(col('product_level') == lit('CATEGORY'))
         sbc = tier.filter(col('product_level') == lit('SUBCATEGORY'))
         fl = tier.filter(col('product_level') == lit('FINELINE'))
-        sku = tier.filter(col('product_level') == lit('SKU'))
+        sku = (
+            tier.filter(col('product_level') == lit('SKU'))
+            .withColumn(
+                'keyvalue',
+                coalesce(
+                    split(col('keyvalue'), '_')[1], col('keyvalue')
+                ).cast(IntegerType())
+            )
+        )
 
         col_lst = ["banner",
                    "bonuscode",
@@ -663,9 +671,7 @@ class BuildTransactionSku:
                             distinct 
                             store_num, store_name, state_province as store_province, city as store_city,
                             store_status, postal_code as store_postal_code, FSA as store_fsa, 
-                            case 
-                                when sbu_cd = 'CTR' and store_num in ('6083', '6084', '6085', '6086', '6997') then 'PHL'
-                                else banner_cd end as banner,
+                            banner_cd as banner,
                             ROW_NUMBER() OVER (PARTITION BY store_num, banner_cd ORDER BY banner_cd, store_num,store_status) as rownumber
                             from 
                             bw_customer_analytics_preprod.prd_store_lookup
@@ -673,10 +679,7 @@ class BuildTransactionSku:
                                 sbu_cd = 'FGL' and 
                                 banner_cd in ('SPC', 'ATM', 'PHL') 
                                 )
-                                or (
-                                sbu_cd = 'CTR' and
-                                store_num in ('6083', '6084', '6085', '6086', '6997')
-                                )
+                                or (sbu_cd = 'CTR' and banner_cd = 'PHL')
                             )
                         as a 
                         left join 
@@ -1617,7 +1620,7 @@ class BuildTransactionSku:
                                               lit('description'), col('description'))
                                    )
                        .select('ctc_join_key', 'originating_transnumber', 'cardnumber', 'upc_prd_num',
-                               'transaction_date',
+                               'transaction_date', 'product_number',
                                'transactiontype', 'product_bonuscode_detail_exploded')
                        )
 
@@ -1759,6 +1762,8 @@ class BuildTransactionSku:
                     'sales',
                     'transaction_unit_price_amt',
                     'lms_transaction_id',
+                    'exchange_flag',
+                    'exchange_sales',
                     'banner',
                     'p_banner',
                     'store_name',
@@ -1785,7 +1790,8 @@ class BuildTransactionSku:
                     'lms_transaction_hash_ctfs']
         # Need to redesign for product divison missing issue like: SPC4280010620220613000005003
         fgl = (fgl
-               .join(fgl_product, fgl['upc_no'] == fgl_product['prd_upc'], 'left')
+               .join(fgl_product, [fgl['upc_no'] == fgl_product['prd_upc'],
+                                   fgl['product_num'] == fgl_product['product_number']], 'left')
                .withColumn('cost', lit(None).cast(DoubleType()))
                .withColumn('deal_num', lit(None).cast(StringType()))
                .withColumn('deal_year', lit(None).cast(StringType()))
@@ -1817,16 +1823,29 @@ class BuildTransactionSku:
         ectm_other = self.lms_ectm_other()
         ectm_redeem = self.lms_ectm_redeem()
 
+        w = Window.partitionBy('lms_transaction_id', 'bonuscode', 'cardnumber')
+
         product_issuance = (pos.join(lms_product,
                                      # lms_product contains all product specific lm transaction detail data at bonus_code X product level
                                      [pos['lms_transaction_id'] == lms_product['ctc_join_key'],
-                                      pos['upc_no'] == lms_product['upc_prd_num']],
+                                      pos['upc_no'] == lms_product['upc_prd_num'],
+                                      pos['product_number'] == lms_product['product_number']],
                                      'inner')
         .join(ectm_product,
               [pos['lms_transaction_id'] == ectm_product['originating_lms_transaction_id'],
                pos['upc_no'] == ectm_product['product_num']],
               'left')
         .drop(lms_product['transaction_date'])
+        .drop(lms_product['product_number'])
+        .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
+        .withColumn('earned_weight',
+                    when(
+                        pos['exchange_flag'] == False, round(pos['sales'] / sum(pos['sales']).over(w), 6)
+                    ).when(
+                        (pos['exchange_flag'] == True) & (sum(pos['exchange_sales']).over(w) == lit(0)),
+                        round(pos['sales'] / sum(pos['sales']).over(w), 6)
+                    ).otherwise(round(pos['exchange_sales'] / sum(pos['exchange_sales']).over(w), 6))
+                    )
         .withColumn('product_bonuscode_detail_updated',
                     create_map(
                         lit('bonuscode'),
@@ -1838,11 +1857,9 @@ class BuildTransactionSku:
                             round(
                                 (lms_product['product_bonuscode_detail_exploded'].getItem(
                                     'loyaltycurrency_earned')
-                                 *
-                                 (pos['sales'] / lms_product[
-                                     'product_bonuscode_detail_exploded'].getItem(
-                                     'earnedonvalue'))
-                                 ), 4)
+                                 * 
+                                 (col('earned_weight'))
+                                ), 4)
                         ),
                         lit('description'),
                         lms_product['product_bonuscode_detail_exploded'].getItem('description')

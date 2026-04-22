@@ -417,7 +417,15 @@ class BuildTransactionSku:
         cat = tier.filter(col('product_level') == lit('CATEGORY'))
         sbc = tier.filter(col('product_level') == lit('SUBCATEGORY'))
         fl = tier.filter(col('product_level') == lit('FINELINE'))
-        sku = tier.filter(col('product_level') == lit('SKU'))
+        sku = (
+            tier.filter(col('product_level') == lit('SKU'))
+            .withColumn(
+                'keyvalue',
+                coalesce(
+                    split(col('keyvalue'), '_')[1], col('keyvalue')
+                ).cast(IntegerType())
+            )
+        )
 
         col_lst = ["banner",
                    "bonuscode",
@@ -1302,6 +1310,8 @@ class BuildTransactionSku:
                     'sales',
                     'transaction_unit_price_amt',
                     'lms_transaction_id',
+                    'exchange_flag',
+                    'exchange_sales',
                     'banner',
                     'p_banner',
                     'store_name',
@@ -1354,6 +1364,8 @@ class BuildTransactionSku:
         ectm_other = self.lms_ectm_other()
         ectm_redeem = self.lms_ectm_redeem()
 
+        w = Window.partitionBy('lms_transaction_id', 'bonuscode', 'cardnumber')
+
         product_issuance = (pos.join(lms_product,
                                      # lms_product contains all product specific lm transaction detail data at bonus_code X product level
                                      [pos['lms_transaction_id'] == lms_product['ctc_join_key'],
@@ -1366,48 +1378,33 @@ class BuildTransactionSku:
                pos['upc_no'] == ectm_product['product_num']],
               'left')
         .drop(lms_product['transaction_date'])
-        .withColumn('product_bonuscode_detail_updated',
-                    when((pos['exchange_flag'] == True),
-                         create_map(
-                             lit('bonuscode'),
-                             lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
-
-                             lit('loyaltycurrency_earned'),
-                             coalesce(
-                                 # round(ectm_product['sku_loyalty_currency_amt'], 4),
-                                 round(
-                                     (lms_product['product_bonuscode_detail_exploded'].getItem(
-                                         'loyaltycurrency_earned')
-                                      *
-                                      (pos['exchange_sales'] / lms_product[
-                                          'product_bonuscode_detail_exploded'].getItem(
-                                          'earnedonvalue'))
-                                      ), 4)
-                             ),
-                             lit('description'),
-                             lms_product['product_bonuscode_detail_exploded'].getItem('description')
-                         ))
-                    .otherwise(
-                        create_map(
-                            lit('bonuscode'),
-                            lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
-
-                            lit('loyaltycurrency_earned'),
-                            coalesce(
-                                # round(ectm_product['sku_loyalty_currency_amt'], 4),
-                                round(
-                                    (lms_product['product_bonuscode_detail_exploded'].getItem(
-                                        'loyaltycurrency_earned')
-                                     *
-                                     (pos['sales'] / lms_product[
-                                         'product_bonuscode_detail_exploded'].getItem(
-                                         'earnedonvalue'))
-                                     ), 4)
-                            ),
-                            lit('description'),
-                            lms_product['product_bonuscode_detail_exploded'].getItem('description')
-                        )
+        .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
+        .withColumn('earned_weight',
+                    when(
+                        pos['exchange_flag'] == False, round(pos['sales'] / sum(pos['sales']).over(w), 6)
+                    ).when(
+                        (pos['exchange_flag'] == True) & (sum(pos['exchange_sales']).over(w) == lit(0)),
+                        round(pos['sales'] / sum(pos['sales']).over(w), 6)
+                    ).otherwise(round(pos['exchange_sales'] / sum(pos['exchange_sales']).over(w), 6))
                     )
+        .withColumn('product_bonuscode_detail_updated',
+                     create_map(
+                         lit('bonuscode'),
+                         lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'),
+
+                         lit('loyaltycurrency_earned'),
+                         coalesce(
+                             # round(ectm_product['sku_loyalty_currency_amt'], 4),
+                             round(
+                                 (lms_product['product_bonuscode_detail_exploded'].getItem(
+                                     'loyaltycurrency_earned')
+                                  *
+                                  (col('earned_weight'))
+                                  ), 4)
+                         ),
+                         lit('description'),
+                         lms_product['product_bonuscode_detail_exploded'].getItem('description')
+                     )
                     )
         .select(pos['lms_transaction_id'].alias('lms_transaction_id1'),
                 lms_product['cardnumber'].alias('loyalty_card_num1'),

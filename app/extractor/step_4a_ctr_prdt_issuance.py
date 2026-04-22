@@ -31,6 +31,8 @@ sys.path.remove(str(project_root))
 EPCL_SWITCH_DATE = (2024, 9, 17)
 EPCL_START_TS = '20240917000000'
 EPCL_START_DT = '2024-09-17'
+# epsilon changed their hierarchy in next day -> for hierarchy change
+EPSILON_HIERARCHY_CHANGE_DATE = "2026-02-10"
 
 
 class BuildTransactionSku:
@@ -171,55 +173,152 @@ class BuildTransactionSku:
         return lms_account
 
 
+    def ctr_product_dim_hybrid(self):
+        """
+        There is a major hierarchy change in Feb 2026. We added this function and add new join logics in () and ()
+        to allow dynamic joining to the correct product hierarchy
+
+        If there is another major hierarchy change in the future, LCTP pipeline should be able to handle it once
+        developer changes the hierarchy_change_date in self.ctr_product_dim_hybrid() and EPSILON_HIERARCHY_CHANGE_DATE
+        For your reference. Here is the timeline of the hierarchy change happened in Feb 2026:
+        POS hierarchy change happend: 2026-02-09 to 2026-02-11
+        Epsilon started adapt the new changes on the next day: 2026-02-10
+        The hierarchy_change_date is set to 2026-02-08 (based on POS change start date)
+        The  EPSILON_HIERARCHY_CHANGE_DATE is set to 2026-02-10 (Epsilon change start date)
+
+        :return: ctr_product_current_dim for new hierarchy. ctr_product_dim for old hierarchy.
+        """
+        hierarchy_change_date = '2026-02-08'
+        product_dim_cols = ["product_number", "digital_product_p_code", "DIVISION_CD", "LOB_CD",
+                            "SUB_LOB_CD", "CATEGORY_CD", "SUBCATEGORY_CD", "FINELINE_CD",
+                            "BRAND_NAME", "SUB_BRAND_NAME", "BRAND_NAME_CLEAN"]
+        product_dim_cols_str = ", ".join(product_dim_cols)
+
+        product = (hc.sql(f"""
+            with product_current_dim as (
+                select distinct cast(product_num as bigint) as product_number,
+                digital_product_p_cd as digital_product_p_code,
+                merch_division_cd as DIVISION_CD,
+                merch_lob_cd as LOB_CD,
+                'N/A' as SUB_LOB_CD,
+                merch_bus_cat_cd as CATEGORY_CD,
+                merch_subcat_cd as SUBCATEGORY_CD,
+                merch_hierarchy_fineline_cd as FINELINE_CD,
+                brand_nm as BRAND_NAME,
+                sub_brand_nm as SUB_BRAND_NAME,
+                upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
+                from eim_unencrypted.base_ctr_product_current_dim
+                where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP','PA')
+                and product_num_source_cd in ('IMS','MDM')
+            ),
+            product_hist_dim as (
+                select distinct cast(product_num as bigint) as product_number,
+                digital_product_p_cd as digital_product_p_code,
+                merch_division_cd as DIVISION_CD,
+                merch_lob_cd as LOB_CD,
+                'N/A' as SUB_LOB_CD,
+                merch_bus_cat_cd as CATEGORY_CD,
+                merch_subcat_cd as SUBCATEGORY_CD,
+                merch_hierarchy_fineline_cd as FINELINE_CD,
+                brand_nm as BRAND_NAME,
+                sub_brand_nm as SUB_BRAND_NAME,
+                upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
+                from eim_unencrypted.base_ctr_product_dim
+                where record_current_ind <> 1
+                and effective_date <= to_date('{hierarchy_change_date}', 'yyyy-MM-dd')
+                and end_date >= to_date('{hierarchy_change_date}', 'yyyy-MM-dd')
+                and merch_division_cd in ('AU','FX','GS', 'HA','NM','SP','PA')
+                and product_num_source_cd in ('IMS','MDM')
+            ),
+            unioned as (
+                select {product_dim_cols_str}, 1 as current_ind
+                from product_current_dim
+                union all 
+                select {product_dim_cols_str}, 0 as current_ind
+                from product_hist_dim
+            ),
+            deduped as (
+                select
+                    {product_dim_cols_str},
+                    max(current_ind) as current_ind
+                from unioned
+                group by {product_dim_cols_str}
+            )
+            select *
+            from (
+                select
+                    {product_dim_cols_str},
+                    current_ind,
+                    ROW_NUMBER() OVER (PARTITION BY product_number ORDER BY current_ind ASC) as old_hierarchy_rn
+                from deduped
+            )
+        """))
+
+        return product
+
+
     def ctr_product_dim(self):
         """
         ##### [20220915 Brand Offers]##################################################
         :return: ctr_product_current_dim which contains product hierarchy in data frame
         """
+
+        if self.last_batch_dt <= EPSILON_HIERARCHY_CHANGE_DATE:
+            product = self.ctr_product_dim_hybrid()
+        else:
+            product = (hc.sql("""
+                        select distinct cast(product_num as bigint) as product_number,
+                        digital_product_p_cd as digital_product_p_code,
+                        merch_division_cd as DIVISION_CD,
+                        merch_lob_cd as LOB_CD,
+                        'N/A' as SUB_LOB_CD,
+                        merch_bus_cat_cd as CATEGORY_CD,
+                        merch_subcat_cd as SUBCATEGORY_CD,
+                        merch_hierarchy_fineline_cd as FINELINE_CD,
+                        brand_nm as BRAND_NAME,
+                        sub_brand_nm as SUB_BRAND_NAME,
+                        upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN,
+                        1 as current_ind,
+                        1 as old_hierarchy_rn
+                        from eim_unencrypted.base_ctr_product_current_dim
+                        where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP','PA')
+                        and product_num_source_cd in ('IMS','MDM')
+                        """))
+
         # added new logic for product to add ctr sales adjusted product numbers
-        product = (hc.sql("""
-                       select distinct cast(product_num as bigint) as product_number,
-                       digital_product_p_cd as digital_product_p_code,
-                       merch_division_cd as DIVISION_CD,
-                       merch_lob_cd as LOB_CD,
-                       'N/A' as SUB_LOB_CD,
-                       merch_bus_cat_cd as CATEGORY_CD,
-                       merch_subcat_cd as SUBCATEGORY_CD,
-                       merch_hierarchy_fineline_cd as FINELINE_CD,
-                       brand_nm as BRAND_NAME,
-                       sub_brand_nm as SUB_BRAND_NAME,
-                       upper(substr(regexp_replace(brand_nm, ' ', ''), 1, 20)) as BRAND_NAME_CLEAN
-                       from eim_unencrypted.base_ctr_product_current_dim
-                       where merch_division_cd in ('AU','FX','GS', 'HA','NM','SP','PA')
-                       and product_num_source_cd in ('IMS','MDM')
+        adjusted_product = (hc.sql("""
+            select cast('8980000' as bigint) as product_number ,
+            NULL as digital_product_p_code,
+            NULL as DIVISION_CD,
+            NULL as LOB_CD,
+            'N/A' as SUB_LOB_CD,
+            NULL as CATEGORY_CD,
+            NULL as SUBCATEGORY_CD,
+            NULL as FINELINE_CD,
+            'Adjusted purchase item' as BRAND_NAME,
+            NULL as SUB_BRAND_NAME,
+            NULL as BRAND_NAME_CLEAN,
+            1 as current_ind,
+            1 as old_hierarchy_rn 
+            
+            union all
+            
+            select cast('8980001' as bigint) as product_number ,
+            NULL as digital_product_p_code,
+            NULL as DIVISION_CD,
+            NULL as LOB_CD,
+            'N/A' as SUB_LOB_CD,
+            NULL as CATEGORY_CD,
+            NULL as SUBCATEGORY_CD,
+            NULL as FINELINE_CD,
+            'Adjusted return item' as BRAND_NAME,
+            NULL as SUB_BRAND_NAME,
+            NULL as BRAND_NAME_CLEAN,
+            1 as current_ind,
+            1 as old_hierarchy_rn
+            """))
 
-                       union all
-                       select cast('8980000' as bigint) as product_number ,
-                       NULL as digital_product_p_code,
-                       NULL as DIVISION_CD,
-                       NULL as LOB_CD,
-                       'N/A' as SUB_LOB_CD,
-                       NULL as CATEGORY_CD,
-                       NULL as SUBCATEGORY_CD,
-                       NULL as FINELINE_CD,
-                       'Adjusted purchase item' as BRAND_NAME,
-                       NULL as SUB_BRAND_NAME,
-                       NULL as BRAND_NAME_CLEAN 
-
-                       union all
-                       select cast('8980001' as bigint) as product_number ,
-                       NULL as digital_product_p_code,
-                       NULL as DIVISION_CD,
-                       NULL as LOB_CD,
-                       'N/A' as SUB_LOB_CD,
-                       NULL as CATEGORY_CD,
-                       NULL as SUBCATEGORY_CD,
-                       NULL as FINELINE_CD,
-                       'Adjusted return item' as BRAND_NAME,
-                       NULL as SUB_BRAND_NAME,
-                       NULL as BRAND_NAME_CLEAN
-                       """))
-
+        product = product.unionByName(adjusted_product)
         return product
 
     def ctr_store(self):
@@ -451,6 +550,12 @@ class BuildTransactionSku:
         sbc = ctr_tier.filter(col('product_level') == lit('SUBCATEGORY'))
         fl = ctr_tier.filter(col('product_level') == lit('FINELINE'))
         sku = (ctr_bonus.filter(col('keycode') == lit('Line Item Sku'))
+                .withColumn(
+                    'keyvalue_int',
+                    coalesce(
+                        split(col('keyvalue'), '_')[1], col('keyvalue')
+                    ).cast(IntegerType())
+                )
                .withColumn('keyvalue_int', col('keyvalue').cast(IntegerType()))
                .withColumn('product_level', lit('SKU'))
                )
@@ -458,7 +563,8 @@ class BuildTransactionSku:
         col_lst = ctr_bonus.columns + ['product_number', 'product_level',
                                        'DIVISION_CD', 'LOB_CD', 'CATEGORY_CD',
                                        'SUBCATEGORY_CD', 'FINELINE_CD',
-                                       'BRAND_NAME', 'SUB_BRAND_NAME']
+                                       'BRAND_NAME', 'SUB_BRAND_NAME',
+                                       'current_ind', 'old_hierarchy_rn']
 
         div = div.join(product, div['keyvalue'] == product['DIVISION_CD']).select(col_lst)  # product X bonus_code level
         lob = lob.join(product, lob['keyvalue'] == product['LOB_CD']).select(col_lst)  # product X bonus_code level
@@ -705,35 +811,46 @@ class BuildTransactionSku:
 
                      )
 
-        col_lst = bonus_ref.columns + ['sku_int', 'banner', 'cardnumber', 'originating_transnumber', 'transnumber',
+        col_lst = bonus_ref.columns + ['sku_int', 'cardnumber', 'originating_transnumber', 'transnumber',
                                        # 'net_cost', 'quantity',
-                                       'product_status',
-                                       # 'transaction_date',
-                                       'transaction_date']
+                                       'product_status', 'transaction_date']
 
-        bonus_sku = (sku_df.join(bonus_ref,  # join lms_transaction_detail with bonus_refrence
-                                 [sku_df['sku_int'] == bonus_ref['product_number'],
-                                  sku_df['banner_j'] == bonus_ref['banner_join']  # Removed for PTY
-                                  ],
-                                 'left')
-                     .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
-                     .filter((sku_df['transaction_date'] <= bonus_ref['new_bonusend']))
-                     # .filter((sku_df['transaction_date'] >= bonus_ref['rulestart']))
-                     # .filter((sku_df['transaction_date'] <= bonus_ref['new_ruleend']))
-                     # .drop(bonus_ref['banner']) # Removed for PTY
-                     # .withColumn('net_cost', when(sku_df['netcost'].cast(DoubleType()) >= lit(0),
-                     #                              sku_df['netcost'].cast(DoubleType())).otherwise(lit(None))) # type casting in spark, you don't need to care about it
-                     .select(col_lst)
-                     .withColumn('p_banner', bonus_ref['banner'])
-                     .withColumn('banner', bonus_ref['banner'])
-                     .drop(bonus_ref['banner'])
-                     .drop(bonus_ref['banner_join'])
-                     .drop(sku_df['banner_j'])
-                     .drop(col('banner_join'))
-                     .drop(col('banner_j'))
-                     .withColumn("p_trans_monthid",
-                                 (regexp_replace(col("transaction_date"), '\-', '').substr(1, 6)))
-                     )
+        ################################################################################################################
+        ######################################### 2026 hierarchy change update #########################################
+        ################### please refer to docstring in self.ctr_product_dim_hybrid() for more info ###################
+        ################################################################################################################
+        def bonus_sku_join(sku_df, bonus_ref):
+            return (sku_df.join(bonus_ref,  # join lms_transaction_detail with bonus_refrence
+                        [sku_df['sku_int'] == bonus_ref['product_number'],
+                        sku_df['banner_j'] == bonus_ref['banner_join']],  # Removed for PTY
+                        'left')
+                .filter((sku_df['transaction_date'] >= bonus_ref['bonusstart']))
+                .filter((sku_df['transaction_date'] <= bonus_ref['new_bonusend']))
+                .select(col_lst)
+                .withColumn('p_banner', bonus_ref['banner'])
+                .withColumn('banner', bonus_ref['banner'])
+                .drop(bonus_ref['banner'])
+                .drop(bonus_ref['banner_join'])
+                .drop(sku_df['banner_j'])
+                .drop(col('banner_join'))
+                .drop(col('banner_j'))
+                .withColumn("p_trans_monthid",
+                            regexp_replace(col("transaction_date"), '\-', '').substr(1, 6))
+            )
+
+        if self.last_batch_dt <= EPSILON_HIERARCHY_CHANGE_DATE:
+            # If there is hierarchy change in refresh window. Join to the correct hierarchy based on the transaction_date
+            sku_df_pre_change = sku_df.filter(col('transaction_date') <= lit(f'{EPSILON_HIERARCHY_CHANGE_DATE} 23:59:59'))
+            sku_df_post_change = sku_df.filter(col('transaction_date') > lit(f'{EPSILON_HIERARCHY_CHANGE_DATE} 23:59:59'))
+
+            bonus_ref_pre_change = bonus_ref.filter(col('old_hierarchy_rn') == lit(1))
+            bonus_ref_post_change = bonus_ref.filter(col("current_ind") == lit(1))
+
+            bonus_sku_joined_pre_change = bonus_sku_join(sku_df_pre_change, bonus_ref_pre_change)
+            bonus_sku_joined_post_change = bonus_sku_join(sku_df_post_change, bonus_ref_post_change)
+            bonus_sku = bonus_sku_joined_pre_change.unionByName(bonus_sku_joined_post_change)
+        else:
+            bonus_sku = bonus_sku_join(sku_df, bonus_ref)
 
         return bonus_sku
 
@@ -1040,13 +1157,33 @@ class BuildTransactionSku:
         # ctr_detail is the dataframe that contains 100% of CTR POS transaction detail records
         # product is the product_dim
         #### ctr = (ctr_detail.join(broadcast(product), ctr_detail['product_number'] == product['product_number'], 'left')
-        ctr = (ctr_detail.join(product, ctr_detail['product_number'] == product['product_number'], 'left')
-               .drop(product['product_number'])
-               .select(ctr_cols)
-               )  # ctr pos detail joined with store dim joined with product dim
+        ################################################################################################################
+        ######################################### 2026 hierarchy change update #########################################
+        ################### please refer to docstring in self.ctr_product_dim_hybrid() for more info ###################
+        ################################################################################################################
+        def pos_product_dim_mapping(ctr_detail, product):
+            ctr = (ctr_detail.join(product, ctr_detail['product_number'] == product['product_number'], 'left')
+                   .drop(product['product_number'])
+                   .select(ctr_cols)
+                   )  # ctr pos detail joined with store dim joined with product dim
+            return ctr
+        if self.last_batch_dt <= EPSILON_HIERARCHY_CHANGE_DATE:
+            # If there is hierarchy change in refresh window. Join to the correct hierarchy based on the transaction_date
+            ctr_pre_hierarchy_change = ctr_detail.filter(col('transaction_date') <= lit(EPSILON_HIERARCHY_CHANGE_DATE))
+            ctr_post_hierarchy_change = ctr_detail.filter(col('transaction_date') > lit(EPSILON_HIERARCHY_CHANGE_DATE))
+
+            product_dim_pre_change = product.filter(col('old_hierarchy_rn') == lit(1))
+            product_dim_post_change = product.filter(col("current_ind") == lit(1))
+
+            ctr_pre = pos_product_dim_mapping(ctr_pre_hierarchy_change, product_dim_pre_change)
+            ctr_post = pos_product_dim_mapping(ctr_post_hierarchy_change, product_dim_post_change)
+            ctr = ctr_pre.unionByName(ctr_post)
+        else:
+            ctr = pos_product_dim_mapping(ctr_detail, product)
 
         ctr.cache()
         # print('ctr:', ctr.count())  # 1,449,390,778
+        w = Window.partitionBy('lms_transaction_id', 'bonuscode', 'cardnumber')
 
         ctr_product_issuance = (ctr.join(lms_product,
                                          [ctr['lms_transaction_id'] == lms_product['originating_transnumber'],
@@ -1057,6 +1194,15 @@ class BuildTransactionSku:
                                          'inner')
             .drop(lms_product['product_number'])
             .drop(lms_product['transaction_date'])
+            .withColumn('bonuscode', lms_product['product_bonuscode_detail_exploded'].getItem('bonuscode'))
+            .withColumn('earned_weight',
+                        when(
+                            ctr['exchange_flag'] == False, round(ctr['sales'] / sum(ctr['sales']).over(w), 6)
+                        ).when(
+                            (ctr['exchange_flag'] == True) & (sum(ctr['exchange_sales']).over(w) == lit(0)),
+                            round(ctr['sales'] / sum(ctr['sales']).over(w), 6)
+                        ).otherwise(round(ctr['exchange_sales'] / sum(ctr['exchange_sales']).over(w), 6))
+                        )
             .withColumn('product_bonuscode_detail_updated',
                         create_map(lit('bonuscode'),
                                    lms_product['product_bonuscode_detail_exploded'].getItem(
@@ -1067,9 +1213,7 @@ class BuildTransactionSku:
                                        (lms_product['product_bonuscode_detail_exploded'].getItem(
                                            'loyaltycurrency_earned')
                                         *
-                                        (ctr['sales'] / lms_product[
-                                            'product_bonuscode_detail_exploded'].getItem(
-                                            'earnedonvalue'))
+                                        (col('earned_weight'))
                                         # earnedonvalue is the total sales amount in the basket that's contributing the issuance of the bonus code (source : lms_point_detail)
                                         ), 4).cast(StringType()),
                                    lit('description'),

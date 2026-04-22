@@ -1,8 +1,10 @@
 """
 Module Name: deployment.py
 Description:
-    Deployment utility to remove partitions from a production transaction detail table by banner
-    and date/month range, then append backfilled data from a source table.
+	Deployment utility supporting two modes:
+	1) full_backfill: remove scoped partitions and append scoped rows from source.
+	2) record_correction: remove scoped partitions, restore rows from backup except target_filter,
+	   then append corrected rows from source using source_filter.
     Remember to ALWAYS use --dry-run to preview SQL without execution once
 Usage:
     spark-submit --master yarn deployment.py \
@@ -57,6 +59,10 @@ BANNER_MAPPING = {
 	"CTP": ["CTP"],
 	"FGLF": ["ATF", "SEF", "SRF", "HOC"],
 }
+
+MODE_FULL_BACKFILL = "full_backfill"
+MODE_RECORD_CORRECTION = "record_correction"
+SUPPORTED_MODES = {MODE_FULL_BACKFILL, MODE_RECORD_CORRECTION}
 
 
 def setup_spark() -> HiveContext:
@@ -143,6 +149,22 @@ def run_sql(hc: HiveContext, sql: str, dry_run: bool, logger: logging.Logger = N
 	except Exception as e:
 		elapsed = time.time() - start_time
 		logger.error("SQL execution failed after %.2f seconds: %s", elapsed, str(e))
+		raise
+
+
+def count_rows(hc: HiveContext, table_name: str, where_clause: str, logger: logging.Logger = None) -> int:
+	logger = logger or logging.getLogger("deployment")
+	sql = f"SELECT COUNT(1) AS cnt FROM {table_name} WHERE {where_clause}"
+	logger.info("Counting rows on %s with filter", table_name)
+	start_time = time.time()
+	try:
+		cnt = int(hc.sql(sql).collect()[0].cnt)
+		elapsed = time.time() - start_time
+		logger.info("Row count fetched in %.2f seconds: %d", elapsed, cnt)
+		return cnt
+	except Exception as e:
+		elapsed = time.time() - start_time
+		logger.error("Failed to count rows after %.2f seconds: %s", elapsed, str(e))
 		raise
 
 
@@ -340,6 +362,72 @@ def append_backfill(hc: HiveContext, source_table: str, target_table: str, where
 	logger.info("Backfill completed")
 
 
+def append_from_backup_excluding_filter(
+	hc: HiveContext,
+	backup_table: str,
+	target_table: str,
+	base_where_clause: str,
+	target_filter: str,
+	dry_run: bool,
+	logger: logging.Logger = None,
+) -> None:
+	logger = logger or logging.getLogger("deployment")
+	logger.info("Restoring non-targeted rows from backup table")
+	sql = f"""
+		INSERT INTO {target_table}
+		SELECT * FROM {backup_table}
+		WHERE ({base_where_clause}) AND NOT ({target_filter})
+	"""
+	run_sql(hc, sql, dry_run, logger)
+	logger.info("Backup restore (excluding target_filter) completed")
+
+
+def append_from_source_with_filter(
+	hc: HiveContext,
+	source_table: str,
+	target_table: str,
+	base_where_clause: str,
+	source_filter: str,
+	dry_run: bool,
+	logger: logging.Logger = None,
+) -> None:
+	logger = logger or logging.getLogger("deployment")
+	logger.info("Appending corrected rows from source table")
+	sql = f"""
+		INSERT INTO {target_table}
+		SELECT * FROM {source_table}
+		WHERE ({base_where_clause}) AND ({source_filter})
+	"""
+	run_sql(hc, sql, dry_run, logger)
+	logger.info("Corrected rows append completed")
+
+
+def get_mode_and_filters(config: dict) -> Tuple[str, str, str]:
+	raw_mode = config["mode"]
+
+	if raw_mode is None or str(raw_mode).strip() == "":
+		raise ValueError("mode is required and must not be empty")
+	mode = str(raw_mode).strip().lower()
+	if mode not in SUPPORTED_MODES:
+		raise ValueError(f"Unsupported mode: {mode}. Supported modes: {sorted(list(SUPPORTED_MODES))}")
+
+	raw_target_filter = config.get("target_filter")
+	raw_source_filter = config.get("source_filter")
+	target_filter = "" if raw_target_filter is None else str(raw_target_filter).strip()
+	source_filter = "" if raw_source_filter is None else str(raw_source_filter).strip()
+
+	if mode == MODE_RECORD_CORRECTION:
+		if not target_filter:
+			raise ValueError("target_filter is required when mode=record_correction")
+		if not source_filter:
+			raise ValueError("source_filter is required when mode=record_correction")
+		for filter_name, filter_value in [("target_filter", target_filter), ("source_filter", source_filter)]:
+			if ";" in filter_value:
+				raise ValueError(f"{filter_name} must not contain ';'")
+
+	return mode, target_filter, source_filter
+
+
 def load_yaml(path):
     with open(path, 'r') as f:
         return yaml.safe_load(f)
@@ -369,6 +457,7 @@ def main():
 		if not config_path.exists():
 			raise FileNotFoundError(f"Config file not found at: {config_path}")
 		config = load_yaml(config_path)
+		mode, target_filter, source_filter = get_mode_and_filters(config)
 
 		start_date = str(config["window"]["start_date"])
 		end_date = str(config["window"]["end_date"])
@@ -402,6 +491,10 @@ def main():
 		logger.info("Source table: %s", config["tables"]["source_table"])
 		logger.info("Backup table: %s", config["tables"]["backup_table"])
 		logger.info("Filter: %s", where_clause)
+		logger.info("Mode: %s", mode)
+		if mode == MODE_RECORD_CORRECTION:
+			logger.info("target_filter: %s", target_filter)
+			logger.info("source_filter: %s", source_filter)
 		logger.info("Dry run: %s", args.dry_run)
 
 		if not args.dry_run:
@@ -454,6 +547,49 @@ def main():
 			if backup_delta != target_counts_before:
 				raise ValueError("Backup per-partition counts do not match target rows for the range.")
 
+		if mode == MODE_RECORD_CORRECTION:
+			logger.info("=" * 100)
+			logger.info("Record correction pre-checks")
+			target_total_before = sum(target_counts_before.values())
+			remove_where_clause = f"({where_clause}) AND ({target_filter})"
+			append_where_clause = f"({where_clause}) AND ({source_filter})"
+			logger.info("Base scope filter: %s", where_clause)
+			logger.info("Filter for records to be removed from target: %s", remove_where_clause)
+			logger.info("Filter for records to be appended from source: %s", append_where_clause)
+
+			remove_cnt = count_rows(hc, target_table, remove_where_clause, logger)
+			append_cnt = count_rows(hc, config["tables"]["source_table"], append_where_clause, logger)
+			remove_counts_by_partition = get_partition_counts(hc, target_table, remove_where_clause, logger)
+			append_counts_by_partition = get_partition_counts(hc, config["tables"]["source_table"], append_where_clause, logger)
+
+			expected_target_total_after = target_total_before - remove_cnt + append_cnt
+			logger.info("Count model: A - B + C")
+			logger.info("Target rows before correction (A): %d", target_total_before)
+			logger.info("Rows to remove from target (B): %d", remove_cnt)
+			logger.info("Rows to append from source (C): %d", append_cnt)
+			logger.info("Expected target rows after correction: %d", expected_target_total_after)
+
+			log_partition_summary(logger, "Target rows to remove by partition", remove_counts_by_partition)
+			log_partition_summary(logger, "Source rows to append by partition", append_counts_by_partition)
+			if remove_cnt == 0 and append_cnt == 0:
+				raise ValueError("No rows matched target_filter/source_filter in scoped window. Aborting.")
+			expected_counts_by_partition = {}
+			validation_partition_keys = (
+				set(target_counts_before.keys())
+				| set(remove_counts_by_partition.keys())
+				| set(append_counts_by_partition.keys())
+			)
+			for partition_key in validation_partition_keys:
+				expected_count = (
+					target_counts_before.get(partition_key, 0)
+					- remove_counts_by_partition.get(partition_key, 0)
+					+ append_counts_by_partition.get(partition_key, 0)
+				)
+				if expected_count != 0:
+					expected_counts_by_partition[partition_key] = expected_count
+			log_partition_summary(logger, "Expected target rows after backfill by partition", expected_counts_by_partition)
+			logger.info("=" * 100)
+
 		delete_existing(target_table, target_table_hdfs_path, args, config, logger)
 		update_metastore(hc, target_table.split(".")[0], target_table.split(".")[1], args.dry_run)
 		if not args.dry_run:
@@ -462,12 +598,49 @@ def main():
 			if target_after_delete:
 				raise ValueError("Delete did not remove all rows in target range.")
 
-		append_backfill(hc, config["tables"]["source_table"], target_table, where_clause, args.dry_run, logger)
+		if mode == MODE_FULL_BACKFILL:
+			append_backfill(hc, config["tables"]["source_table"], target_table, where_clause, args.dry_run, logger)
+		elif mode == MODE_RECORD_CORRECTION:
+			append_from_backup_excluding_filter(
+				hc,
+				config["tables"]["backup_table"],
+				target_table,
+				where_clause,
+				target_filter,
+				args.dry_run,
+				logger,
+			)
+			append_from_source_with_filter(
+				hc,
+				config["tables"]["source_table"],
+				target_table,
+				where_clause,
+				source_filter,
+				args.dry_run,
+				logger,
+			)
+		else:
+			raise ValueError(f"Unsupported mode during execution: {mode}")
 		if not args.dry_run:
 			target_after_insert = get_partition_counts(hc, target_table, where_clause, logger)
 			log_partition_summary(logger, "Target after backfill", target_after_insert)
-			if target_after_insert != source_counts:
-				raise ValueError("Target per-partition counts do not match source after backfill.")
+			if mode == MODE_FULL_BACKFILL:
+				if target_after_insert != source_counts:
+					raise ValueError("Target per-partition counts do not match source after backfill.")
+			elif mode == MODE_RECORD_CORRECTION:
+				target_total_after = sum(target_after_insert.values())
+				logger.info("Actual target total after: %d", target_total_after)
+				if target_total_after != expected_target_total_after:
+					raise ValueError(
+						"Target total count mismatch in record_correction mode. "
+						f"Expected {expected_target_total_after}, got {target_total_after}."
+					)
+				validation_counts_delta = diff_partition_counts(expected_counts_by_partition, target_after_insert)
+				if validation_counts_delta:
+					log_partition_summary(logger, "Target partition delta vs expected", validation_counts_delta)
+					raise ValueError("Target partition counts do not match expected values in record_correction mode.")
+			else:
+				raise ValueError(f"Unsupported mode during post-validation: {mode}")
 
 		elapsed = (datetime.now() - start_time).total_seconds()
 		logger.info("="*100)
