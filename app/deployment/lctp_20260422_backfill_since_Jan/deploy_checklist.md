@@ -13,7 +13,7 @@ Please follow the instructions below and check completed tasks/steps:
 ## Prerequisites
 
 ### Testing and Validation
-- [ ] Feature changes must be tested, validated, and code-reviewed within team
+- [x] Feature changes must be tested, validated, and code-reviewed within team
 - [x] Backfill table must be prepared
 - [x] Key metrics check completed and validated
 - [x] Thorough regression test has been conducted
@@ -27,20 +27,20 @@ Please follow the instructions below and check completed tasks/steps:
     - [x] `deploy_checklist.md`
     - [x] `deploy_config.yaml`
     - [x] deployment bash script
-2. [ ] Run `deployment.py` with the `--dry-run` flag
-3. [ ] Review dry-run results with Ye (see [Dry-Run Checklist](#dry-run-checklist))
-4. [ ] Address any issues before proceeding
-5. [ ] Push all changes to the feature branch
-6. [ ] Create a pull request to merge into master
+2. [x] Run `deployment.py` with the `--dry-run` flag
+3. [x] Review dry-run results with Ye (see [Dry-Run Checklist](#dry-run-checklist))
+4. [x] Address any issues before proceeding
+5. [x] Push all changes to the feature branch
+6. [x] Create a pull request to merge into master
 
 ### Dry-Run Checklist
 
 Before production deployment, verify the following in the dry-run log:
-- [ ] Table names are correct
-- [ ] Filters include correct banners and time ranges
-- [ ] Record counts are accurate
-- [ ] **HDFS paths scheduled for deletion are correct**
-- [ ] **SQL queries are correct** (search for `Executing SQL:` in logs)
+- [x] Table names are correct
+- [x] Filters include correct banners and time ranges
+- [x] Record counts are accurate
+- [x] **HDFS paths scheduled for deletion are correct**
+- [x] **SQL queries are correct** (search for `Executing SQL:` in logs)
 
 ## Production Deployment
 
@@ -48,12 +48,12 @@ Before production deployment, verify the following in the dry-run log:
 2. Run `git fetch` and `git pull master`
 3. <span style="color:red">**Update airflow dag to use prd script for step4_precursor instead of qat script**</span>
 4. Manually trigger the Airflow DAG for the ongoing run
-4. Validate the data in the ongoing run
-5. Review validation results with Ye
-6. Navigate to `app/deployment/lctp_yyyymmdd`
-7. Run `bash lctp_yyyymmdd.sh`
-8. Check result of this backfill by reviewing the log file
-9. Confirm `lctp_yyyymmdd_deployment.log` is created, then manually upload this log file to ADO
+5. Validate the data in the ongoing run
+6. Review validation results with Ye
+7. Navigate to `app/deployment/lctp_yyyymmdd`
+8. Run `bash lctp_yyyymmdd.sh`
+9. Check result of this backfill by reviewing the log file
+10. Confirm `lctp_yyyymmdd_deployment.log` is created, then manually upload this log file to ADO
 
 
 ## Commands

@@ -27,28 +27,28 @@ Please follow the instructions below and check completed tasks/steps:
     - [x] `deploy_checklist.md`
     - [x] `deploy_config.yaml`
     - [x] deployment bash script
-2. [ ] Run `deployment.py` with the `--dry-run` flag
-3. [ ] Review dry-run results with Ye (see [Dry-Run Checklist](#dry-run-checklist))
-4. [ ] Address any issues before proceeding
-5. [ ] Push all changes to the feature branch
-6. [ ] Create a pull request to merge into master
+2. [x] Run `deployment.py` with the `--dry-run` flag
+3. [x] Review dry-run results with Ye (see [Dry-Run Checklist](#dry-run-checklist))
+4. [x] Address any issues before proceeding
+5. [x] Push all changes to the feature branch
+6. [x] Create a pull request to merge into master
 
 ### Dry-Run Checklist
 
 Before production deployment, verify the following in the dry-run log:
-- [ ] Table names are correct
-- [ ] Filters include correct banners and time ranges
-- [ ] Record counts are accurate
-- [ ] **HDFS paths scheduled for deletion are correct**
-- [ ] **SQL queries are correct** (search for `Executing SQL:` in logs)
+- [x] Table names are correct
+- [x] Filters include correct banners and time ranges
+- [x] Record counts are accurate
+- [x] **HDFS paths scheduled for deletion are correct**
+- [x] **SQL queries are correct** (search for `Executing SQL:` in logs)
 
 ## Production Deployment
 
-1. Navigate to `app/deployment/lctp_20260421_phl`
-2. Run `bash lctp_20260421_phl.sh`
+1. Navigate to `app/deployment/lctp_20260422_phl`
+2. Run `bash lctp_20260422_phl.sh`
 3. Check result of this backfill by reviewing the log file 
 4. Confirm `lctp_yyyymmdd_deployment.log` is created, then manually upload this log file to ADO
-
+5. POST release UAT
 
 ## Commands
 
