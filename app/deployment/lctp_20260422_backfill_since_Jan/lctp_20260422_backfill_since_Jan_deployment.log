@@ -1,0 +1,159 @@
+2026-04-22 19:26:17,922 | INFO | ====================================================================================================
+2026-04-22 19:26:17,922 | INFO | Deployment started at 2026-04-22T19:25:12.509365
+2026-04-22 19:26:17,923 | INFO | Target table HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail
+2026-04-22 19:26:17,923 | INFO | Target table: bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:26:17,923 | INFO | Source table: bw_customer_analytics2.dev_hz_eov_v3_2month_check_cia_transaction_detail
+2026-04-22 19:26:17,923 | INFO | Backup table: bw_customer_analytics2.dev_hz_release_20260421_lctp_detail_fgl_ctr_backup_20260101_20260331
+2026-04-22 19:26:17,923 | INFO | Filter: p_banner IN ('ATM', 'CTR', 'PHL', 'PTY', 'SPC') AND p_trans_monthid BETWEEN '202601' AND '202603'
+2026-04-22 19:26:17,923 | INFO | Mode: full_backfill
+2026-04-22 19:26:17,923 | INFO | Dry run: False
+2026-04-22 19:27:26,147 | INFO | Table existence checks passed
+2026-04-22 19:27:26,506 | INFO | Schema validation passed
+2026-04-22 19:27:26,507 | INFO | Fetching partition counts for bw_customer_analytics2.dev_hz_eov_v3_2month_check_cia_transaction_detail
+2026-04-22 19:27:52,798 | INFO | Partition counts fetched in 26.29 seconds: 12 partitions
+2026-04-22 19:27:52,798 | INFO | Source partition details:
+2026-04-22 19:27:52,798 | INFO | Banner     Month      Record Count
+2026-04-22 19:27:52,798 | INFO | --------------------------------
+2026-04-22 19:27:52,799 | INFO | CTR        202601     28057304  
+2026-04-22 19:27:52,799 | INFO | CTR        202602     22651984  
+2026-04-22 19:27:52,799 | INFO | CTR        202603     27074511  
+2026-04-22 19:27:52,799 | INFO | PHL        202601     234921    
+2026-04-22 19:27:52,799 | INFO | PHL        202602     189167    
+2026-04-22 19:27:52,799 | INFO | PHL        202603     196421    
+2026-04-22 19:27:52,799 | INFO | PTY        202601     773396    
+2026-04-22 19:27:52,799 | INFO | PTY        202602     814345    
+2026-04-22 19:27:52,799 | INFO | PTY        202603     887438    
+2026-04-22 19:27:52,799 | INFO | SPC        202601     2367820   
+2026-04-22 19:27:52,799 | INFO | SPC        202602     1928425   
+2026-04-22 19:27:52,800 | INFO | SPC        202603     2772238   
+2026-04-22 19:27:52,800 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:28:05,202 | INFO | Partition counts fetched in 12.40 seconds: 12 partitions
+2026-04-22 19:28:05,202 | INFO | Target before delete partition details:
+2026-04-22 19:28:05,203 | INFO | Banner     Month      Record Count
+2026-04-22 19:28:05,203 | INFO | --------------------------------
+2026-04-22 19:28:05,203 | INFO | CTR        202601     28057304  
+2026-04-22 19:28:05,203 | INFO | CTR        202602     22651984  
+2026-04-22 19:28:05,203 | INFO | CTR        202603     26970139  
+2026-04-22 19:28:05,203 | INFO | PHL        202601     229140    
+2026-04-22 19:28:05,203 | INFO | PHL        202602     183622    
+2026-04-22 19:28:05,203 | INFO | PHL        202603     192366    
+2026-04-22 19:28:05,203 | INFO | PTY        202601     773396    
+2026-04-22 19:28:05,203 | INFO | PTY        202602     814345    
+2026-04-22 19:28:05,203 | INFO | PTY        202603     888979    
+2026-04-22 19:28:05,204 | INFO | SPC        202601     2389120   
+2026-04-22 19:28:05,204 | INFO | SPC        202602     1943808   
+2026-04-22 19:28:05,204 | INFO | SPC        202603     2765298   
+2026-04-22 19:28:05,570 | INFO | Backup before append partition details:
+2026-04-22 19:28:05,571 | INFO | Banner     Month      Record Count
+2026-04-22 19:28:05,571 | INFO | --------------------------------
+2026-04-22 19:28:05,571 | INFO | CTR        202601     0         
+2026-04-22 19:28:05,571 | INFO | CTR        202602     0         
+2026-04-22 19:28:05,571 | INFO | CTR        202603     0         
+2026-04-22 19:28:05,571 | INFO | PHL        202601     0         
+2026-04-22 19:28:05,571 | INFO | PHL        202602     0         
+2026-04-22 19:28:05,571 | INFO | PHL        202603     0         
+2026-04-22 19:28:05,572 | INFO | PTY        202601     0         
+2026-04-22 19:28:05,572 | INFO | PTY        202602     0         
+2026-04-22 19:28:05,572 | INFO | PTY        202603     0         
+2026-04-22 19:28:05,572 | INFO | SPC        202601     0         
+2026-04-22 19:28:05,572 | INFO | SPC        202602     0         
+2026-04-22 19:28:05,572 | INFO | SPC        202603     0         
+2026-04-22 19:28:05,572 | INFO | Starting backup of bw_customer_analytics_preprod.prd_cia_transaction_detail to bw_customer_analytics2.dev_hz_release_20260421_lctp_detail_fgl_ctr_backup_20260101_20260331
+2026-04-22 19:28:05,572 | INFO | Executing SQL: CREATE TABLE IF NOT EXISTS bw_customer_analytics2.dev_hz_release_20260421_lctp_detail_fgl_ctr_backup_20260101_20260331 LIKE bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:28:06,031 | INFO | SQL execution completed in 0.46 seconds
+2026-04-22 19:28:06,032 | INFO | Executing SQL: INSERT INTO bw_customer_analytics2.dev_hz_release_20260421_lctp_detail_fgl_ctr_backup_20260101_20260331 		SELECT * FROM bw_customer_analytics_preprod.prd_cia_transaction_detail 		WHERE p_banner IN ('ATM', 'CTR', 'PHL', 'PTY', 'SPC') AND p_trans_monthid BETWEEN '202601' AND '202603'
+2026-04-22 19:30:37,152 | INFO | SQL execution completed in 151.12 seconds
+2026-04-22 19:30:37,152 | INFO | Backup completed
+2026-04-22 19:30:37,153 | INFO | Fetching partition counts for bw_customer_analytics2.dev_hz_release_20260421_lctp_detail_fgl_ctr_backup_20260101_20260331
+2026-04-22 19:30:56,197 | INFO | Partition counts fetched in 19.04 seconds: 12 partitions
+2026-04-22 19:30:56,197 | INFO | Backup after append partition details:
+2026-04-22 19:30:56,197 | INFO | Banner     Month      Record Count
+2026-04-22 19:30:56,197 | INFO | --------------------------------
+2026-04-22 19:30:56,197 | INFO | CTR        202601     28057304  
+2026-04-22 19:30:56,198 | INFO | CTR        202602     22651984  
+2026-04-22 19:30:56,198 | INFO | CTR        202603     26970139  
+2026-04-22 19:30:56,198 | INFO | PHL        202601     229140    
+2026-04-22 19:30:56,198 | INFO | PHL        202602     183622    
+2026-04-22 19:30:56,198 | INFO | PHL        202603     192366    
+2026-04-22 19:30:56,198 | INFO | PTY        202601     773396    
+2026-04-22 19:30:56,198 | INFO | PTY        202602     814345    
+2026-04-22 19:30:56,198 | INFO | PTY        202603     888979    
+2026-04-22 19:30:56,198 | INFO | SPC        202601     2389120   
+2026-04-22 19:30:56,198 | INFO | SPC        202602     1943808   
+2026-04-22 19:30:56,198 | INFO | SPC        202603     2765298   
+2026-04-22 19:30:56,198 | INFO | Backup rows appended partition details:
+2026-04-22 19:30:56,199 | INFO | Banner     Month      Record Count
+2026-04-22 19:30:56,199 | INFO | --------------------------------
+2026-04-22 19:30:56,199 | INFO | CTR        202601     28057304  
+2026-04-22 19:30:56,199 | INFO | CTR        202602     22651984  
+2026-04-22 19:30:56,199 | INFO | CTR        202603     26970139  
+2026-04-22 19:30:56,199 | INFO | PHL        202601     229140    
+2026-04-22 19:30:56,199 | INFO | PHL        202602     183622    
+2026-04-22 19:30:56,199 | INFO | PHL        202603     192366    
+2026-04-22 19:30:56,199 | INFO | PTY        202601     773396    
+2026-04-22 19:30:56,199 | INFO | PTY        202602     814345    
+2026-04-22 19:30:56,200 | INFO | PTY        202603     888979    
+2026-04-22 19:30:56,200 | INFO | SPC        202601     2389120   
+2026-04-22 19:30:56,200 | INFO | SPC        202602     1943808   
+2026-04-22 19:30:56,200 | INFO | SPC        202603     2765298   
+2026-04-22 19:30:56,200 | INFO | Starting delete from bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:30:56,200 | INFO | Expanded banners: ['CTR', 'FGL'] -> ['ATM', 'CTR', 'PHL', 'PTY', 'SPC']
+2026-04-22 19:30:56,203 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATM/p_trans_monthid=202601
+2026-04-22 19:30:59,093 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATM/p_trans_monthid=202601
+2026-04-22 19:30:59,094 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATM/p_trans_monthid=202602
+2026-04-22 19:31:02,196 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATM/p_trans_monthid=202602
+2026-04-22 19:31:02,197 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATM/p_trans_monthid=202603
+2026-04-22 19:31:05,094 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATM/p_trans_monthid=202603
+2026-04-22 19:31:05,095 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202601
+2026-04-22 19:31:07,971 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202601
+2026-04-22 19:31:07,972 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202602
+2026-04-22 19:31:11,060 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202602
+2026-04-22 19:31:11,061 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202603
+2026-04-22 19:31:14,091 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTR/p_trans_monthid=202603
+2026-04-22 19:31:14,092 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PHL/p_trans_monthid=202601
+2026-04-22 19:31:17,106 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PHL/p_trans_monthid=202601
+2026-04-22 19:31:17,106 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PHL/p_trans_monthid=202602
+2026-04-22 19:31:20,032 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PHL/p_trans_monthid=202602
+2026-04-22 19:31:20,033 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PHL/p_trans_monthid=202603
+2026-04-22 19:31:24,234 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PHL/p_trans_monthid=202603
+2026-04-22 19:31:24,235 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202601
+2026-04-22 19:31:27,245 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202601
+2026-04-22 19:31:27,246 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202602
+2026-04-22 19:31:30,129 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202602
+2026-04-22 19:31:30,130 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202603
+2026-04-22 19:31:33,092 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=PTY/p_trans_monthid=202603
+2026-04-22 19:31:33,093 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SPC/p_trans_monthid=202601
+2026-04-22 19:31:35,975 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SPC/p_trans_monthid=202601
+2026-04-22 19:31:35,975 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SPC/p_trans_monthid=202602
+2026-04-22 19:31:38,880 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SPC/p_trans_monthid=202602
+2026-04-22 19:31:38,880 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SPC/p_trans_monthid=202603
+2026-04-22 19:31:41,818 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SPC/p_trans_monthid=202603
+2026-04-22 19:31:41,819 | INFO | Delete completed
+2026-04-22 19:31:41,819 | INFO | Updating Hive metastore for table: bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:34:54,651 | INFO | Hive metastore updated successfully for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:34:54,652 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:34:55,917 | INFO | Partition counts fetched in 1.27 seconds: 0 partitions
+2026-04-22 19:34:55,917 | INFO | Target after delete has no partitions matching the filter.
+2026-04-22 19:34:55,918 | INFO | Starting backfill from bw_customer_analytics2.dev_hz_eov_v3_2month_check_cia_transaction_detail to bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:34:55,918 | INFO | Executing SQL: INSERT INTO bw_customer_analytics_preprod.prd_cia_transaction_detail 		SELECT * FROM bw_customer_analytics2.dev_hz_eov_v3_2month_check_cia_transaction_detail 		WHERE p_banner IN ('ATM', 'CTR', 'PHL', 'PTY', 'SPC') AND p_trans_monthid BETWEEN '202601' AND '202603'
+2026-04-22 19:38:08,602 | INFO | SQL execution completed in 192.68 seconds
+2026-04-22 19:38:08,602 | INFO | Backfill completed
+2026-04-22 19:38:08,602 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-22 19:38:18,324 | INFO | Partition counts fetched in 9.72 seconds: 12 partitions
+2026-04-22 19:38:18,325 | INFO | Target after backfill partition details:
+2026-04-22 19:38:18,325 | INFO | Banner     Month      Record Count
+2026-04-22 19:38:18,325 | INFO | --------------------------------
+2026-04-22 19:38:18,325 | INFO | CTR        202601     28057304  
+2026-04-22 19:38:18,325 | INFO | CTR        202602     22651984  
+2026-04-22 19:38:18,326 | INFO | CTR        202603     27074511  
+2026-04-22 19:38:18,326 | INFO | PHL        202601     234921    
+2026-04-22 19:38:18,326 | INFO | PHL        202602     189167    
+2026-04-22 19:38:18,326 | INFO | PHL        202603     196421    
+2026-04-22 19:38:18,326 | INFO | PTY        202601     773396    
+2026-04-22 19:38:18,326 | INFO | PTY        202602     814345    
+2026-04-22 19:38:18,327 | INFO | PTY        202603     887438    
+2026-04-22 19:38:18,327 | INFO | SPC        202601     2367820   
+2026-04-22 19:38:18,327 | INFO | SPC        202602     1928425   
+2026-04-22 19:38:18,327 | INFO | SPC        202603     2772238   
+2026-04-22 19:38:18,327 | INFO | ====================================================================================================
+2026-04-22 19:38:18,328 | INFO | Deployment completed successfully at 2026-04-22T19:38:18.328149 (duration: 785.82 seconds)
