@@ -3,7 +3,7 @@
 # please change the settings accordingly, otherwise please maunally orverride them when executing each scripts
 env:
   dev:
-    prefix: hz  # your initials or any other unique identifier
+    prefix: ylu  # your initials or any other unique identifier
     feature_change: parameterization  # feature name for your changes
     run_wait_time: 20 # in seconds
     delete_wait_time: 120  # in seconds

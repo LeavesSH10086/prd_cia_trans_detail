@@ -17,8 +17,8 @@ Arguments:
     --exclude   : Optional. List of table names to exclude from deletion.
     --delete    : Optional. List of table names to delete. If not provided, all dev tables will be considered for deletion (except those in --exclude).
 Example:
-    spark-submit --master yarn cleanup_dev_tables.py --exclude bw_customer_analytics2.dev_hz_myfeature_tmp_table
-    spark-submit --master yarn cleanup_dev_tables.py --delete bw_customer_analytics2.dev_hz_myfeature_tmp_table
+    spark-submit --master yarn cleanup_dev_tables.py --exclude bw_customer_analytics2.dev_ylu_myfeature_tmp_table
+    spark-submit --master yarn cleanup_dev_tables.py --delete bw_customer_analytics2.dev_ylu_myfeature_tmp_table
     
 Notes:
     - Intended for 'dev' environment only. Script hardcodes env='dev' to prevent accidental deletions.
@@ -26,7 +26,7 @@ Notes:
     - Performs pre-deletion confirmation with configurable wait time from dev.yaml.
     
 Author:
-    Haoyi Zhang
+    Ye Lu
 Created On:
     2026-01-19
 """

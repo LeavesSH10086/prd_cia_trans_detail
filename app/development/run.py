@@ -29,12 +29,11 @@ Notes:
     - If you are running step 3 scripts that depend on CTFS tables, please ensure that CTFS 2a and 2b have been executed at least once.
     - If you are running step 4 scripts that depend on precursor, please ensure that precursor step4 has been executed at least once.
 Author:
-    Haoyi Zhang
+    Ye Lu
 Created On:
     2026-01-16
 """
 
-import os
 import sys
 import subprocess
 from pathlib import Path

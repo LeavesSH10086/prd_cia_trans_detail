@@ -24,9 +24,9 @@ Notes:
     - Schema between source and target tables must match.
     - ALWAYS Use --dry-run to preview SQL without execution once before the actual deployment.
 sample cmd:
-spark-submit --master yarn development/deployment.py --banner FGL --start-date 20260227 --end-date 20260227 --source-table bw_customer_analytics_preprod.prd_cia_transaction_detail --target-table bw_customer_analytics2.dev_hz_test_deployment_lctp_detail --backup-table bw_customer_analytics2.dev_hz_test_deployment_detail_backup --dry-run
+spark-submit --master yarn development/deployment.py --banner FGL --start-date 20260227 --end-date 20260227 --source-table bw_customer_analytics_preprod.prd_cia_transaction_detail --target-table bw_customer_analytics2.dev_ylu_test_deployment_lctp_detail --backup-table bw_customer_analytics2.dev_ylu_test_deployment_detail_backup --dry-run
 Author:
-    Haoyi Zhang
+    Ye Lu
 Created On:
 	2026-03-02
 """

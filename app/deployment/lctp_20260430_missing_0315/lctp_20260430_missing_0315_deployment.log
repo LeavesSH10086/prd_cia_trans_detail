@@ -1,0 +1,87 @@
+2026-04-30 15:04:52,689 | INFO | ====================================================================================================
+2026-04-30 15:04:52,689 | INFO | Deployment started at 2026-04-30T15:04:19.105617
+2026-04-30 15:04:52,690 | INFO | Target table HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail
+2026-04-30 15:04:52,690 | INFO | Target table: bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:04:52,690 | INFO | Source table: bw_customer_analytics2.dev_hz_fix_and_recover_202603_cia_transaction_detail
+2026-04-30 15:04:52,690 | INFO | Backup table: bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_202603
+2026-04-30 15:04:52,690 | INFO | Filter: p_banner IN ('ATF', 'CTP', 'HOC', 'MRK', 'SEF', 'SRF') AND p_trans_dateid BETWEEN 20260315 AND 20260315
+2026-04-30 15:04:52,690 | INFO | Mode: full_backfill
+2026-04-30 15:04:52,690 | INFO | Dry run: False
+2026-04-30 15:06:01,040 | INFO | Table existence checks passed
+2026-04-30 15:06:01,471 | INFO | Schema validation passed
+2026-04-30 15:06:01,471 | INFO | Fetching partition counts for bw_customer_analytics2.dev_hz_fix_and_recover_202603_cia_transaction_detail
+2026-04-30 15:06:13,332 | INFO | Partition counts fetched in 11.86 seconds: 5 partitions
+2026-04-30 15:06:13,332 | INFO | Source partition details:
+2026-04-30 15:06:13,332 | INFO | Banner     Month      Record Count
+2026-04-30 15:06:13,332 | INFO | --------------------------------
+2026-04-30 15:06:13,332 | INFO | ATF        202603     585       
+2026-04-30 15:06:13,332 | INFO | CTP        202603     157312    
+2026-04-30 15:06:13,332 | INFO | MRK        202603     133734    
+2026-04-30 15:06:13,333 | INFO | SEF        202603     31351     
+2026-04-30 15:06:13,333 | INFO | SRF        202603     3688      
+2026-04-30 15:06:13,333 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:06:22,461 | INFO | Partition counts fetched in 9.13 seconds: 1 partitions
+2026-04-30 15:06:22,461 | INFO | Target before delete partition details:
+2026-04-30 15:06:22,461 | INFO | Banner     Month      Record Count
+2026-04-30 15:06:22,461 | INFO | --------------------------------
+2026-04-30 15:06:22,461 | INFO | CTP        202603     51193     
+2026-04-30 15:06:22,874 | INFO | Backup before append partition details:
+2026-04-30 15:06:22,875 | INFO | Banner     Month      Record Count
+2026-04-30 15:06:22,875 | INFO | --------------------------------
+2026-04-30 15:06:22,875 | INFO | ATF        202603     0         
+2026-04-30 15:06:22,875 | INFO | CTP        202603     0         
+2026-04-30 15:06:22,875 | INFO | MRK        202603     0         
+2026-04-30 15:06:22,875 | INFO | SEF        202603     0         
+2026-04-30 15:06:22,875 | INFO | SRF        202603     0         
+2026-04-30 15:06:22,875 | INFO | Starting backup of bw_customer_analytics_preprod.prd_cia_transaction_detail to bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_202603
+2026-04-30 15:06:22,876 | INFO | Executing SQL: CREATE TABLE IF NOT EXISTS bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_202603 LIKE bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:06:23,253 | INFO | SQL execution completed in 0.38 seconds
+2026-04-30 15:06:23,253 | INFO | Executing SQL: INSERT INTO bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_202603 		SELECT * FROM bw_customer_analytics_preprod.prd_cia_transaction_detail 		WHERE p_banner IN ('ATF', 'CTP', 'HOC', 'MRK', 'SEF', 'SRF') AND p_trans_dateid BETWEEN 20260315 AND 20260315
+2026-04-30 15:06:38,089 | INFO | SQL execution completed in 14.84 seconds
+2026-04-30 15:06:38,089 | INFO | Backup completed
+2026-04-30 15:06:38,089 | INFO | Fetching partition counts for bw_customer_analytics2.dev_hz_rebrand_lctp_detail_backup_202603
+2026-04-30 15:06:38,937 | INFO | Partition counts fetched in 0.85 seconds: 1 partitions
+2026-04-30 15:06:38,938 | INFO | Backup after append partition details:
+2026-04-30 15:06:38,938 | INFO | Banner     Month      Record Count
+2026-04-30 15:06:38,938 | INFO | --------------------------------
+2026-04-30 15:06:38,938 | INFO | CTP        202603     51193     
+2026-04-30 15:06:38,938 | INFO | Backup rows appended partition details:
+2026-04-30 15:06:38,938 | INFO | Banner     Month      Record Count
+2026-04-30 15:06:38,938 | INFO | --------------------------------
+2026-04-30 15:06:38,939 | INFO | CTP        202603     51193     
+2026-04-30 15:06:38,939 | INFO | Starting delete from bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:06:38,939 | INFO | Expanded banners: ['MRK', 'FGLF', 'CTP'] -> ['ATF', 'CTP', 'HOC', 'MRK', 'SEF', 'SRF']
+2026-04-30 15:06:38,944 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATF/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:42,379 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=ATF/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:42,380 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:45,875 | INFO | Successfully deleted: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=CTP/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:45,876 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=HOC/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:49,061 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=HOC/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:49,062 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:52,464 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=MRK/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:52,465 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SEF/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:55,883 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SEF/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:55,884 | INFO | Deleting HDFS path: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SRF/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:59,035 | WARNING | Path does not exist, skipping: hdfs://prd/business_workspace/encrypted/customer_analytics_preprod/database/prd_cia_transaction_detail/p_banner=SRF/p_trans_monthid=*/p_trans_dateid=20260315
+2026-04-30 15:06:59,036 | INFO | Delete completed
+2026-04-30 15:06:59,036 | INFO | Updating Hive metastore for table: bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:10:21,042 | INFO | Hive metastore updated successfully for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:10:21,043 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:10:29,684 | INFO | Partition counts fetched in 8.64 seconds: 0 partitions
+2026-04-30 15:10:29,684 | INFO | Target after delete has no partitions matching the filter.
+2026-04-30 15:10:29,685 | INFO | Starting backfill from bw_customer_analytics2.dev_hz_fix_and_recover_202603_cia_transaction_detail to bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:10:29,685 | INFO | Executing SQL: INSERT INTO bw_customer_analytics_preprod.prd_cia_transaction_detail 		SELECT * FROM bw_customer_analytics2.dev_hz_fix_and_recover_202603_cia_transaction_detail 		WHERE p_banner IN ('ATF', 'CTP', 'HOC', 'MRK', 'SEF', 'SRF') AND p_trans_dateid BETWEEN 20260315 AND 20260315
+2026-04-30 15:10:46,225 | INFO | SQL execution completed in 16.54 seconds
+2026-04-30 15:10:46,226 | INFO | Backfill completed
+2026-04-30 15:10:46,226 | INFO | Fetching partition counts for bw_customer_analytics_preprod.prd_cia_transaction_detail
+2026-04-30 15:10:54,102 | INFO | Partition counts fetched in 7.88 seconds: 5 partitions
+2026-04-30 15:10:54,102 | INFO | Target after backfill partition details:
+2026-04-30 15:10:54,102 | INFO | Banner     Month      Record Count
+2026-04-30 15:10:54,102 | INFO | --------------------------------
+2026-04-30 15:10:54,102 | INFO | ATF        202603     585       
+2026-04-30 15:10:54,102 | INFO | CTP        202603     157312    
+2026-04-30 15:10:54,102 | INFO | MRK        202603     133734    
+2026-04-30 15:10:54,102 | INFO | SEF        202603     31351     
+2026-04-30 15:10:54,102 | INFO | SRF        202603     3688      
+2026-04-30 15:10:54,102 | INFO | ====================================================================================================
+2026-04-30 15:10:54,103 | INFO | Deployment completed successfully at 2026-04-30T15:10:54.103021 (duration: 395.00 seconds)

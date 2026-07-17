@@ -2,8 +2,8 @@
 <project version="4">
   <component name="WebServers">
     <option name="servers">
-      <webServer id="52012d9b-d519-4165-bc76-865f089eebdc" name="edge_node" url="http://p9cpwpds6e1.corp.ad.ctc">
-        <fileTransfer rootFolder="/home/" accessType="SFTP" host="p9cpwpds6e1.corp.ad.ctc" port="22" sshConfigId="0d6a25b5-23ae-4876-8e36-cf9dcfa9911c" sshConfig="kanika.deepakparikh@p9cpwpds6e1.corp.ad.ctc:22 password">
+      <webServer id="45b1c155-3f62-4deb-bda6-6e88f40c8f14" name="6e1_ylu">
+        <fileTransfer rootFolder="/home/ye.lu" accessType="SFTP" host="p9cpwpds6e1.corp.ad.ctc" port="22" sshConfigId="3672bbde-02de-41dc-899a-955f5f9528b7" sshConfig="ye.lu@p9cpwpds6e1.corp.ad.ctc:22 password">
           <advancedOptions>
             <advancedOptions dataProtectionLevel="Private" keepAliveTimeout="0" passiveMode="true" shareSSLContext="true" />
           </advancedOptions>
